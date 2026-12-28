@@ -151,9 +151,10 @@
 
       <div id="studio-tabs" class="studio-tabs" role="tablist">
         <button class="studio-tab active" data-tab="visualizer" role="tab" aria-selected="true" type="button">Viz &amp; EQ</button>
+        <button class="studio-tab" data-tab="vocal" role="tab" aria-selected="false" type="button">Own Voice</button>
         <button class="studio-tab" data-tab="lyrics" role="tab" aria-selected="false" type="button">Lyrics</button>
         <button class="studio-tab" data-tab="ambient" role="tab" aria-selected="false" type="button">Ambient</button>
-        <button class="studio-tab" data-tab="queue" role="tab" aria-selected="false" type="button">Queue &amp; Stats</button>
+        <button class="studio-tab" data-tab="queue" role="tab" aria-selected="false" type="button">Queue</button>
       </div>
 
       <!-- Tab 1: Visualizer & EQ -->
@@ -227,6 +228,50 @@
             </div>
           </div>
           <div id="ab-status" class="muted-text small-text">A–B Loop: Off</div>
+          <div class="tool-row vocal-launch-row">
+            <span class="small-label">Songs Tools</span>
+            <button id="btn-open-vocal-studio" class="btn-primary btn-sm" type="button">🎤 Record Own Voice</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab: Own Voice Studio (Karaoke + Voice Recorder) -->
+      <div id="tab-vocal" class="studio-tab-pane">
+        <div class="vocal-card glass-card">
+          <div class="vocal-head">
+            <div>
+              <div class="small-label">Own Voice Studio</div>
+              <div id="vocal-song-name" class="vocal-song-name">Select a song first</div>
+            </div>
+            <span id="vocal-timer" class="vocal-timer">00:00</span>
+          </div>
+          <p class="muted-text small-text">Plays background music (vocal-reduced) + synced lyrics while recording your voice.</p>
+          <canvas id="mic-meter" width="300" height="32"></canvas>
+          <div class="vocal-actions">
+            <button id="btn-record-voice" class="btn-primary" type="button">🎤 Start Recording</button>
+            <button id="btn-stop-voice" class="btn-secondary hidden" type="button">⏹ Stop</button>
+          </div>
+          <div id="vocal-status" class="muted-text small-text">Ready to record.</div>
+        </div>
+
+        <div class="vocal-lyrics-card glass-card">
+          <div class="vocal-lyrics-head">
+            <span class="small-label">Live Lyrics</span>
+            <button id="btn-vocal-tanglish" class="chip-btn active" type="button">Tanglish: ON</button>
+          </div>
+          <div id="vocal-lyrics-list" class="lyrics-container vocal-lyrics-list"></div>
+        </div>
+
+        <div id="vocal-result-card" class="vocal-result-card glass-card hidden">
+          <div class="small-label">Your Own Voice Song</div>
+          <div class="mix-sliders">
+            <label class="small-text">Voice <input id="mix-mic-vol" type="range" min="0.2" max="2" step="0.1" value="1.2"></label>
+            <label class="small-text">Music <input id="mix-music-vol" type="range" min="0.1" max="1.5" step="0.1" value="0.7"></label>
+          </div>
+          <button id="btn-generate-mix" class="btn-primary btn-sm" type="button">✨ Generate Own Voice Song</button>
+          <audio id="vocal-preview-audio" controls class="hidden"></audio>
+          <a id="btn-download-vocal" class="btn-secondary btn-sm hidden" download="own-voice-song.wav">⬇️ Download to Device</a>
+          <div class="muted-text small-text">Stored only on your device — never uploaded to the website.</div>
         </div>
       </div>
 

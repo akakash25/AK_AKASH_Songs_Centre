@@ -67,9 +67,18 @@
   const audio = $('audio-engine');
 
   // =========================================================
-  // 5-Slot Prewarm Cache (Zero-Latency Playback)
+  // 5-Slot Smart Prewarm Cache + Range Chunk Primer (<1s Play)
   // =========================================================
   const prewarmCache = new Map();
+  let activePrewarmControllers = [];
+  let stallWatchdog = null;
+
+  function abortBackgroundPrewarms() {
+    for (const ctrl of activePrewarmControllers) {
+      try { ctrl.abort(); } catch {}
+    }
+    activePrewarmControllers = [];
+  }
 
   function prewarm(src) {
     if (!src) return;
@@ -82,15 +91,23 @@
     if (prewarmCache.size >= 5) {
       const oldestKey = prewarmCache.keys().next().value;
       const oldAudio = prewarmCache.get(oldestKey);
-      if (oldAudio) {
-        oldAudio.src = '';
-      }
+      if (oldAudio) oldAudio.src = '';
       prewarmCache.delete(oldestKey);
     }
     const el = new Audio();
-    el.preload = 'auto';
+    el.preload = 'metadata';
     el.src = src;
     prewarmCache.set(src, el);
+
+    // Prime the HTTP cache with the first 256 KB (instant start without saturating bandwidth)
+    if (location.protocol !== 'file:' && typeof fetch === 'function') {
+      const ctrl = new AbortController();
+      activePrewarmControllers.push(ctrl);
+      fetch(src, {
+        headers: { Range: 'bytes=0-262143' },
+        signal: ctrl.signal
+      }).catch(() => {});
+    }
   }
 
   function preloadNextSong() {
@@ -424,20 +441,34 @@
     state.loopA = null;
     state.loopB = null;
     updateABStatus();
+    abortBackgroundPrewarms();
+    clearTimeout(stallWatchdog);
 
     ensureAudioContext(song.src);
     audio.src = song.src;
     audio.playbackRate = Number($('speed-select').value || 1);
 
+    // 2.5s Stall Watchdog: prevents rare 15s-120s browser Range hangs
+    stallWatchdog = setTimeout(() => {
+      if (state.currentIndex === index && audio.paused === false && audio.readyState < 3) {
+        const resumeAt = audio.currentTime || 0;
+        audio.src = song.src;
+        if (resumeAt > 0) audio.currentTime = resumeAt;
+        audio.play().catch(() => {});
+      }
+    }, 2500);
+
     const playPromise = audio.play();
     if (playPromise && typeof playPromise.then === 'function') {
       playPromise
         .then(() => {
+          clearTimeout(stallWatchdog);
           state.isPlaying = true;
           updatePlayerUI();
           preloadNextSong();
         })
         .catch((err) => {
+          clearTimeout(stallWatchdog);
           if (err && err.name === 'AbortError') return;
           state.isPlaying = false;
           updatePlayerUI();
@@ -711,6 +742,10 @@
     $('zen-art').textContent = initials;
     $('zen-art').style.background = song.gradient;
     $('btn-zen-like').textContent = heart;
+
+    if ($('vocal-song-name')) {
+      $('vocal-song-name').textContent = `${song.title} — ${song.movie}`;
+    }
   }
 
   function renderQueue() {
@@ -794,7 +829,7 @@
   }
 
   function renderLyrics() {
-    const boxes = [$('lyrics-container'), $('zen-lyrics-list')];
+    const boxes = [$('lyrics-container'), $('zen-lyrics-list'), $('vocal-lyrics-list')];
     if (!state.parsedLyrics.length) {
       boxes.forEach((b) => {
         if (b) b.innerHTML = '<div class="muted-text small-text">No lyrics loaded yet.</div>';
@@ -830,7 +865,7 @@
     }
     if (active !== state.activeLyricIdx) {
       state.activeLyricIdx = active;
-      [$('lyrics-container'), $('zen-lyrics-list')].forEach((box) => {
+      [$('lyrics-container'), $('zen-lyrics-list'), $('vocal-lyrics-list')].forEach((box) => {
         if (!box) return;
         box.querySelectorAll('.lyric-line').forEach((el, idx) => {
           el.classList.toggle('active', idx === active);
@@ -1192,14 +1227,28 @@
       state.tanglish = !state.tanglish;
       saveJSON(STORAGE_KEYS.tanglish, state.tanglish);
       const label = `Tanglish: ${state.tanglish ? 'ON' : 'OFF'}`;
-      $('btn-tanglish-toggle').textContent = label;
-      $('btn-tanglish-toggle').classList.toggle('active', state.tanglish);
-      $('btn-zen-tanglish').textContent = label;
-      $('btn-zen-tanglish').classList.toggle('active', state.tanglish);
+      ['btn-tanglish-toggle', 'btn-zen-tanglish', 'btn-vocal-tanglish'].forEach((id) => {
+        const el = $(id);
+        if (el) {
+          el.textContent = label;
+          el.classList.toggle('active', state.tanglish);
+        }
+      });
       renderLyrics();
     };
     $('btn-tanglish-toggle').addEventListener('click', toggleTanglish);
     $('btn-zen-tanglish').addEventListener('click', toggleTanglish);
+    $('btn-vocal-tanglish').addEventListener('click', toggleTanglish);
+
+    // Own Voice Studio
+    $('btn-open-vocal-studio').addEventListener('click', () => {
+      const vocalTab = document.querySelector('.studio-tab[data-tab="vocal"]');
+      if (vocalTab) vocalTab.click();
+      $('studio-panel').classList.add('open');
+    });
+    $('btn-record-voice').addEventListener('click', startVocalRecording);
+    $('btn-stop-voice').addEventListener('click', stopVocalRecording);
+    $('btn-generate-mix').addEventListener('click', generateOwnVoiceSong);
 
     $('btn-fetch-lyrics').addEventListener('click', () => {
       if (SONGS[state.currentIndex]) loadLyricsForSong(SONGS[state.currentIndex]);
@@ -1305,6 +1354,7 @@
     setupDialogDismiss($('playlist-dialog'));
 
     // Audio Engine Events
+    audio.addEventListener('playing', () => { clearTimeout(stallWatchdog); state.isPlaying = true; updatePlayerUI(); renderTracklist(); });
     audio.addEventListener('play', () => { state.isPlaying = true; updatePlayerUI(); renderTracklist(); });
     audio.addEventListener('pause', () => { state.isPlaying = false; updatePlayerUI(); renderTracklist(); });
     audio.addEventListener('ended', () => playNext(true));
@@ -1393,10 +1443,13 @@
     initIntroGate();
     $('liked-count-badge').textContent = String(state.liked.size);
     const tanglishLabel = `Tanglish: ${state.tanglish ? 'ON' : 'OFF'}`;
-    $('btn-tanglish-toggle').textContent = tanglishLabel;
-    $('btn-tanglish-toggle').classList.toggle('active', state.tanglish);
-    $('btn-zen-tanglish').textContent = tanglishLabel;
-    $('btn-zen-tanglish').classList.toggle('active', state.tanglish);
+    ['btn-tanglish-toggle', 'btn-zen-tanglish', 'btn-vocal-tanglish'].forEach((id) => {
+      const el = $(id);
+      if (el) {
+        el.textContent = tanglishLabel;
+        el.classList.toggle('active', state.tanglish);
+      }
+    });
 
     renderCategoryChips();
     renderTracklist();
@@ -1406,6 +1459,244 @@
     bindEvents();
     startVisualizerLoop();
     registerServiceWorker();
+  }
+
+  // =========================================================
+  // Own Voice Studio (Karaoke Background + Mic + WAV Mix)
+  // =========================================================
+  const vocalState = {
+    mediaRecorder: null,
+    chunks: [],
+    recordedBlob: null,
+    micStream: null,
+    bgSource: null,
+    bgBuffer: null,
+    startOffset: 0,
+    timerId: null,
+    seconds: 0,
+    meterRaf: null
+  };
+
+  function createVocalReducedBuffer(ctx, srcBuffer) {
+    const len = srcBuffer.length;
+    const chs = srcBuffer.numberOfChannels;
+    const out = ctx.createBuffer(2, len, srcBuffer.sampleRate);
+    const leftIn = srcBuffer.getChannelData(0);
+    const rightIn = chs > 1 ? srcBuffer.getChannelData(1) : leftIn;
+    const leftOut = out.getChannelData(0);
+    const rightOut = out.getChannelData(1);
+
+    // Center-channel vocal cancellation (L - R) while keeping stereo side music
+    for (let i = 0; i < len; i++) {
+      const side = (leftIn[i] - rightIn[i]) * 0.85;
+      leftOut[i] = side;
+      rightOut[i] = -side;
+    }
+    return out;
+  }
+
+  async function startVocalRecording() {
+    const song = SONGS[state.currentIndex] || SONGS[0];
+    if (!song) return showToast('Select a song first');
+    if (state.currentIndex === -1) {
+      state.currentIndex = 0;
+      updatePlayerUI();
+      loadLyricsForSong(song);
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      return showToast('Microphone recording not supported in this browser');
+    }
+
+    try {
+      vocalState.micStream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+      });
+    } catch {
+      return showToast('Microphone permission denied');
+    }
+
+    ensureAudioContext(song.src);
+    const ctx = state.audioCtx;
+    vocalState.chunks = [];
+    vocalState.recordedBlob = null;
+    vocalState.seconds = 0;
+    vocalState.startOffset = audio.currentTime || 0;
+    audio.pause();
+
+    $('vocal-status').textContent = 'Preparing vocal-reduced background music...';
+    $('vocal-result-card').classList.add('hidden');
+    $('btn-record-voice').classList.add('hidden');
+    $('btn-stop-voice').classList.remove('hidden');
+
+    // Start mic meter
+    const micSrc = ctx.createMediaStreamSource(vocalState.micStream);
+    const micAnalyser = ctx.createAnalyser();
+    micAnalyser.fftSize = 64;
+    micSrc.connect(micAnalyser);
+    const meterCanvas = $('mic-meter');
+    const mCtx = meterCanvas.getContext('2d');
+    const bins = new Uint8Array(micAnalyser.frequencyBinCount);
+    const drawMeter = () => {
+      vocalState.meterRaf = requestAnimationFrame(drawMeter);
+      micAnalyser.getByteFrequencyData(bins);
+      const avg = bins.reduce((a, b) => a + b, 0) / bins.length / 255;
+      mCtx.clearRect(0, 0, meterCanvas.width, meterCanvas.height);
+      mCtx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#38bdf8';
+      mCtx.fillRect(0, 4, Math.max(8, avg * meterCanvas.width * 1.4), meterCanvas.height - 8);
+    };
+    drawMeter();
+
+    // Load & play vocal-reduced background music
+    try {
+      const res = await fetch(song.src);
+      const arr = await res.arrayBuffer();
+      const decoded = await ctx.decodeAudioData(arr);
+      vocalState.bgBuffer = createVocalReducedBuffer(ctx, decoded);
+      const bgSrc = ctx.createBufferSource();
+      bgSrc.buffer = vocalState.bgBuffer;
+      const bgGain = ctx.createGain();
+      bgGain.gain.value = 0.75;
+      bgSrc.connect(bgGain);
+      bgGain.connect(ctx.destination);
+      bgSrc.start(0, vocalState.startOffset);
+      vocalState.bgSource = bgSrc;
+      $('vocal-status').textContent = 'Recording voice + playing background music!';
+    } catch {
+      vocalState.bgBuffer = null;
+      audio.volume = 0.45;
+      audio.play().catch(() => {});
+      $('vocal-status').textContent = 'Recording voice (fallback background playback)...';
+    }
+
+    vocalState.mediaRecorder = new MediaRecorder(vocalState.micStream);
+    vocalState.mediaRecorder.ondataavailable = (e) => {
+      if (e.data && e.data.size > 0) vocalState.chunks.push(e.data);
+    };
+    vocalState.mediaRecorder.onstop = () => {
+      vocalState.recordedBlob = new Blob(vocalState.chunks, { type: vocalState.mediaRecorder.mimeType || 'audio/webm' });
+      $('vocal-result-card').classList.remove('hidden');
+      $('vocal-status').textContent = 'Recording complete! Click Generate Own Voice Song.';
+    };
+    vocalState.mediaRecorder.start();
+
+    $('vocal-timer').textContent = '00:00';
+    vocalState.timerId = setInterval(() => {
+      vocalState.seconds += 1;
+      $('vocal-timer').textContent = formatTime(vocalState.seconds).padStart(5, '0');
+      syncActiveLyric(vocalState.startOffset + vocalState.seconds);
+    }, 1000);
+  }
+
+  function stopVocalRecording() {
+    clearInterval(vocalState.timerId);
+    cancelAnimationFrame(vocalState.meterRaf);
+    if (vocalState.bgSource) {
+      try { vocalState.bgSource.stop(); } catch {}
+      vocalState.bgSource = null;
+    }
+    if (!audio.paused) audio.pause();
+    audio.volume = Number($('volume-slider').value || 0.9);
+    if (vocalState.mediaRecorder && vocalState.mediaRecorder.state !== 'inactive') {
+      vocalState.mediaRecorder.stop();
+    }
+    if (vocalState.micStream) {
+      vocalState.micStream.getTracks().forEach((t) => t.stop());
+      vocalState.micStream = null;
+    }
+    $('btn-record-voice').classList.remove('hidden');
+    $('btn-stop-voice').classList.add('hidden');
+  }
+
+  function encodeWAV(audioBuffer) {
+    const numCh = audioBuffer.numberOfChannels;
+    const sampleRate = audioBuffer.sampleRate;
+    const length = audioBuffer.length * numCh * 2;
+    const buffer = new ArrayBuffer(44 + length);
+    const view = new DataView(buffer);
+    const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+
+    writeStr(0, 'RIFF');
+    view.setUint32(4, 36 + length, true);
+    writeStr(8, 'WAVE');
+    writeStr(12, 'fmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, numCh, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * numCh * 2, true);
+    view.setUint16(32, numCh * 2, true);
+    view.setUint16(34, 16, true);
+    writeStr(36, 'data');
+    view.setUint32(40, length, true);
+
+    let offset = 44;
+    const channels = Array.from({ length: numCh }, (_, c) => audioBuffer.getChannelData(c));
+    for (let i = 0; i < audioBuffer.length; i++) {
+      for (let c = 0; c < numCh; c++) {
+        const sample = Math.max(-1, Math.min(1, channels[c][i]));
+        view.setInt16(offset, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
+        offset += 2;
+      }
+    }
+    return new Blob([buffer], { type: 'audio/wav' });
+  }
+
+  async function generateOwnVoiceSong() {
+    if (!vocalState.recordedBlob) return showToast('Record your voice first');
+    const song = SONGS[state.currentIndex] || { title: 'Song' };
+    const safeTitle = song.title.replace(/[^a-z0-9-_ ]/gi, '').trim() || 'Song';
+    $('vocal-status').textContent = 'Mixing your voice with background music...';
+
+    try {
+      ensureAudioContext();
+      const ctx = state.audioCtx;
+      const micArr = await vocalState.recordedBlob.arrayBuffer();
+      const micBuf = await ctx.decodeAudioData(micArr);
+
+      let outBlob;
+      if (vocalState.bgBuffer) {
+        const offCtx = new OfflineAudioContext(2, micBuf.length, micBuf.sampleRate);
+        const micSrc = offCtx.createBufferSource();
+        micSrc.buffer = micBuf;
+        const micGain = offCtx.createGain();
+        micGain.gain.value = Number($('mix-mic-vol').value || 1.2);
+        micSrc.connect(micGain);
+        micGain.connect(offCtx.destination);
+        micSrc.start(0);
+
+        const bgSrc = offCtx.createBufferSource();
+        bgSrc.buffer = vocalState.bgBuffer;
+        const bgGain = offCtx.createGain();
+        bgGain.gain.value = Number($('mix-music-vol').value || 0.7);
+        bgSrc.connect(bgGain);
+        bgGain.connect(offCtx.destination);
+        bgSrc.start(0, vocalState.startOffset);
+
+        const rendered = await offCtx.startRendering();
+        outBlob = encodeWAV(rendered);
+      } else {
+        outBlob = vocalState.recordedBlob;
+      }
+
+      const url = URL.createObjectURL(outBlob);
+      const preview = $('vocal-preview-audio');
+      preview.src = url;
+      preview.classList.remove('hidden');
+
+      const dl = $('btn-download-vocal');
+      dl.href = url;
+      dl.download = `${safeTitle} - AK AKASH Own Voice.${outBlob.type.includes('wav') ? 'wav' : 'webm'}`;
+      dl.classList.remove('hidden');
+      $('vocal-status').textContent = 'Ready! Preview or download to your device.';
+      showToast('Own Voice Song generated!');
+    } catch {
+      const url = URL.createObjectURL(vocalState.recordedBlob);
+      const dl = $('btn-download-vocal');
+      dl.href = url;
+      dl.download = `${safeTitle} - AK AKASH Voice.webm`;
+      dl.classList.remove('hidden');
+      $('vocal-status').textContent = 'Voice recording ready to download.';
+    }
   }
 
   init();
