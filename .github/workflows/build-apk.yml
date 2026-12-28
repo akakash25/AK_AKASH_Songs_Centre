@@ -58,6 +58,11 @@ jobs:
               resized.save(f'android-build/app/src/main/res/{folder}/ic_launcher_round.png', 'PNG')
           EOF
 
+          cat << 'EOF' > android-build/gradle.properties
+          android.useAndroidX=true
+          android.enableJetifier=true
+          EOF
+
           cat << 'EOF' > android-build/settings.gradle
           pluginManagement {
               repositories {
