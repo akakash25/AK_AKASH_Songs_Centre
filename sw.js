@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ak-akash-studio-v1';
+const CACHE_NAME = 'ak-akash-studio-v3';
 const APP_SHELL = [
   './',
   './index.html',
@@ -42,19 +42,16 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Network-first for app shell so updates apply immediately, falling back to cache offline
   event.respondWith(
-    caches.match(event.request).then((cached) => {
-      const fetchPromise = fetch(event.request)
-        .then((networkResponse) => {
-          if (networkResponse && networkResponse.status === 200) {
-            const clone = networkResponse.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-          }
-          return networkResponse;
-        })
-        .catch(() => cached);
-
-      return cached || fetchPromise;
-    })
+    fetch(event.request)
+      .then((networkResponse) => {
+        if (networkResponse && networkResponse.status === 200) {
+          const clone = networkResponse.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+        }
+        return networkResponse;
+      })
+      .catch(() => caches.match(event.request))
   );
 });

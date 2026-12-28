@@ -743,8 +743,11 @@
     $('zen-art').style.background = song.gradient;
     $('btn-zen-like').textContent = heart;
 
-    if ($('vocal-song-name')) {
-      $('vocal-song-name').textContent = `${song.title} — ${song.movie}`;
+    if ($('vocal-mini-song')) {
+      $('vocal-mini-song').textContent = `${song.title} — ${song.movie}`;
+    }
+    if ($('vocal-song-select') && String($('vocal-song-select').value) !== String(state.currentIndex)) {
+      $('vocal-song-select').value = String(state.currentIndex);
     }
   }
 
@@ -1240,13 +1243,56 @@
     $('btn-zen-tanglish').addEventListener('click', toggleTanglish);
     $('btn-vocal-tanglish').addEventListener('click', toggleTanglish);
 
-    // Own Voice Studio
-    $('btn-open-vocal-studio').addEventListener('click', () => {
-      const vocalTab = document.querySelector('.studio-tab[data-tab="vocal"]');
-      if (vocalTab) vocalTab.click();
-      $('studio-panel').classList.add('open');
+    // Own Voice Studio Modal
+    const openVocalStudio = () => {
+      if (state.currentIndex === -1 && SONGS.length) {
+        state.currentIndex = 0;
+        updatePlayerUI();
+        loadLyricsForSong(SONGS[0]);
+      }
+      if ($('vocal-song-select') && state.currentIndex >= 0) {
+        $('vocal-song-select').value = String(state.currentIndex);
+      }
+      $('vocal-studio-dialog').showModal();
+    };
+    $('btn-open-vocal-studio').addEventListener('click', openVocalStudio);
+    $('btn-launch-vocal-modal').addEventListener('click', openVocalStudio);
+    $('btn-close-vocal-studio').addEventListener('click', () => {
+      if (vocalState.isRecording) stopVocalRecording();
+      $('vocal-studio-dialog').close();
+    });
+    $('vocal-song-select').addEventListener('change', (e) => {
+      const idx = Number(e.target.value);
+      if (idx >= 0 && idx < SONGS.length) {
+        state.currentIndex = idx;
+        updatePlayerUI();
+        loadLyricsForSong(SONGS[idx]);
+      }
+    });
+    $('btn-karaoke-mode').addEventListener('click', () => {
+      vocalState.karaokeMode = !vocalState.karaokeMode;
+      $('btn-karaoke-mode').textContent = `🎵 Karaoke Vocal Reduce: ${vocalState.karaokeMode ? 'ON' : 'OFF'}`;
+      $('btn-karaoke-mode').classList.toggle('active', vocalState.karaokeMode);
+      applyLiveKaraokeRouting(vocalState.isRecording && vocalState.karaokeMode);
+    });
+    $('btn-vocal-countdown').addEventListener('click', () => {
+      vocalState.countdownEnabled = !vocalState.countdownEnabled;
+      $('btn-vocal-countdown').textContent = `⏱️ 3-2-1 Countdown: ${vocalState.countdownEnabled ? 'ON' : 'OFF'}`;
+      $('btn-vocal-countdown').classList.toggle('active', vocalState.countdownEnabled);
+    });
+    $('btn-mix-reverb').addEventListener('click', () => {
+      vocalState.reverbEnabled = !vocalState.reverbEnabled;
+      $('btn-mix-reverb').textContent = `✨ Studio Reverb: ${vocalState.reverbEnabled ? 'ON' : 'OFF'}`;
+      $('btn-mix-reverb').classList.toggle('active', vocalState.reverbEnabled);
+    });
+    $('vocal-bg-vol').addEventListener('input', (e) => {
+      if (vocalState.isRecording) audio.volume = Number(e.target.value);
+    });
+    $('btn-vocal-sync-lyrics').addEventListener('click', () => {
+      if (SONGS[state.currentIndex]) loadLyricsForSong(SONGS[state.currentIndex]);
     });
     $('btn-record-voice').addEventListener('click', startVocalRecording);
+    $('btn-pause-voice').addEventListener('click', togglePauseVocalRecording);
     $('btn-stop-voice').addEventListener('click', stopVocalRecording);
     $('btn-generate-mix').addEventListener('click', generateOwnVoiceSong);
 
@@ -1350,6 +1396,7 @@
     });
 
     setupDialogDismiss($('zen-dialog'));
+    setupDialogDismiss($('vocal-studio-dialog'));
     setupDialogDismiss($('shortcuts-dialog'));
     setupDialogDismiss($('playlist-dialog'));
 
@@ -1462,20 +1509,78 @@
   }
 
   // =========================================================
-  // Own Voice Studio (Karaoke Background + Mic + WAV Mix)
+  // Own Voice Studio (Dedicated Karaoke + Mic + WAV Mix)
   // =========================================================
   const vocalState = {
+    isRecording: false,
+    isPaused: false,
+    karaokeMode: true,
+    countdownEnabled: true,
+    reverbEnabled: true,
     mediaRecorder: null,
     chunks: [],
     recordedBlob: null,
     micStream: null,
-    bgSource: null,
     bgBuffer: null,
     startOffset: 0,
     timerId: null,
     seconds: 0,
-    meterRaf: null
+    meterRaf: null,
+    karaokeNodes: null
   };
+
+  function populateVocalSongSelect() {
+    const sel = $('vocal-song-select');
+    if (!sel) return;
+    sel.innerHTML = SONGS.map((s, idx) => `<option value="${idx}">${escapeHTML(s.title)} — ${escapeHTML(s.movie)}</option>`).join('');
+  }
+
+  function applyLiveKaraokeRouting(enable) {
+    if (!state.audioCtx || !state.sourceNode || state.webAudioBypassed || !state.eqFilters.length) return;
+    const ctx = state.audioCtx;
+    const lastEq = state.eqFilters[state.eqFilters.length - 1];
+    try {
+      lastEq.disconnect();
+      if (vocalState.karaokeNodes) {
+        vocalState.karaokeNodes.splitter.disconnect();
+        vocalState.karaokeNodes.invR.disconnect();
+        vocalState.karaokeNodes.sum.disconnect();
+        vocalState.karaokeNodes.bassLP.disconnect();
+        vocalState.karaokeNodes = null;
+      }
+
+      if (!enable) {
+        lastEq.connect(state.analyser);
+        return;
+      }
+
+      // Real-time center-channel vocal cancellation (L - R) + bass preservation
+      const splitter = ctx.createChannelSplitter(2);
+      const invR = ctx.createGain();
+      invR.gain.value = -1;
+      const sum = ctx.createGain();
+      sum.gain.value = 0.85;
+      const bassLP = ctx.createBiquadFilter();
+      bassLP.type = 'lowpass';
+      bassLP.frequency.value = 180;
+      const bassGain = ctx.createGain();
+      bassGain.gain.value = 0.55;
+
+      lastEq.connect(splitter);
+      splitter.connect(sum, 0);
+      splitter.connect(invR, 1);
+      invR.connect(sum);
+      sum.connect(state.analyser);
+
+      lastEq.connect(bassLP);
+      bassLP.connect(bassGain);
+      bassGain.connect(state.analyser);
+
+      vocalState.karaokeNodes = { splitter, invR, sum, bassLP };
+    } catch {
+      try { lastEq.connect(state.analyser); } catch {}
+    }
+  }
 
   function createVocalReducedBuffer(ctx, srcBuffer) {
     const len = srcBuffer.length;
@@ -1486,25 +1591,40 @@
     const leftOut = out.getChannelData(0);
     const rightOut = out.getChannelData(1);
 
-    // Center-channel vocal cancellation (L - R) while keeping stereo side music
     for (let i = 0; i < len; i++) {
       const side = (leftIn[i] - rightIn[i]) * 0.85;
-      leftOut[i] = side;
-      rightOut[i] = -side;
+      const bass = (leftIn[i] + rightIn[i]) * 0.14;
+      leftOut[i] = side + bass;
+      rightOut[i] = -side + bass;
     }
     return out;
   }
 
-  async function startVocalRecording() {
-    const song = SONGS[state.currentIndex] || SONGS[0];
-    if (!song) return showToast('Select a song first');
-    if (state.currentIndex === -1) {
-      state.currentIndex = 0;
-      updatePlayerUI();
-      loadLyricsForSong(song);
+  function getSupportedRecorderMime() {
+    if (typeof MediaRecorder === 'undefined') return '';
+    const types = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
+    for (const t of types) {
+      if (MediaRecorder.isTypeSupported(t)) return t;
     }
+    return '';
+  }
+
+  async function runCountdown() {
+    const badge = $('vocal-countdown-badge');
+    badge.classList.remove('hidden');
+    for (const n of ['3', '2', '1']) {
+      badge.textContent = n;
+      await new Promise((r) => setTimeout(r, 700));
+    }
+    badge.classList.add('hidden');
+  }
+
+  async function startVocalRecording() {
+    const idx = state.currentIndex >= 0 ? state.currentIndex : 0;
+    const song = SONGS[idx];
+    if (!song) return showToast('Select a song first');
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      return showToast('Microphone recording not supported in this browser');
+      return showToast('Microphone recording is not supported in this browser');
     }
 
     try {
@@ -1519,81 +1639,106 @@
     const ctx = state.audioCtx;
     vocalState.chunks = [];
     vocalState.recordedBlob = null;
+    vocalState.bgBuffer = null;
     vocalState.seconds = 0;
-    vocalState.startOffset = audio.currentTime || 0;
-    audio.pause();
-
-    $('vocal-status').textContent = 'Preparing vocal-reduced background music...';
+    vocalState.isPaused = false;
     $('vocal-result-card').classList.add('hidden');
     $('btn-record-voice').classList.add('hidden');
+    $('btn-pause-voice').classList.remove('hidden');
+    $('btn-pause-voice').textContent = '⏸ Pause';
     $('btn-stop-voice').classList.remove('hidden');
 
-    // Start mic meter
-    const micSrc = ctx.createMediaStreamSource(vocalState.micStream);
-    const micAnalyser = ctx.createAnalyser();
-    micAnalyser.fftSize = 64;
-    micSrc.connect(micAnalyser);
-    const meterCanvas = $('mic-meter');
-    const mCtx = meterCanvas.getContext('2d');
-    const bins = new Uint8Array(micAnalyser.frequencyBinCount);
-    const drawMeter = () => {
-      vocalState.meterRaf = requestAnimationFrame(drawMeter);
-      micAnalyser.getByteFrequencyData(bins);
-      const avg = bins.reduce((a, b) => a + b, 0) / bins.length / 255;
-      mCtx.clearRect(0, 0, meterCanvas.width, meterCanvas.height);
-      mCtx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#38bdf8';
-      mCtx.fillRect(0, 4, Math.max(8, avg * meterCanvas.width * 1.4), meterCanvas.height - 8);
-    };
-    drawMeter();
-
-    // Load & play vocal-reduced background music
-    try {
-      const res = await fetch(song.src);
-      const arr = await res.arrayBuffer();
-      const decoded = await ctx.decodeAudioData(arr);
-      vocalState.bgBuffer = createVocalReducedBuffer(ctx, decoded);
-      const bgSrc = ctx.createBufferSource();
-      bgSrc.buffer = vocalState.bgBuffer;
-      const bgGain = ctx.createGain();
-      bgGain.gain.value = 0.75;
-      bgSrc.connect(bgGain);
-      bgGain.connect(ctx.destination);
-      bgSrc.start(0, vocalState.startOffset);
-      vocalState.bgSource = bgSrc;
-      $('vocal-status').textContent = 'Recording voice + playing background music!';
-    } catch {
-      vocalState.bgBuffer = null;
-      audio.volume = 0.45;
-      audio.play().catch(() => {});
-      $('vocal-status').textContent = 'Recording voice (fallback background playback)...';
+    if (vocalState.countdownEnabled) {
+      $('vocal-status').textContent = 'Get ready to sing...';
+      await runCountdown();
     }
 
-    vocalState.mediaRecorder = new MediaRecorder(vocalState.micStream);
+    // Start live mic level meter
+    if (ctx) {
+      const micSrc = ctx.createMediaStreamSource(vocalState.micStream);
+      const micAnalyser = ctx.createAnalyser();
+      micAnalyser.fftSize = 64;
+      micSrc.connect(micAnalyser);
+      const meterCanvas = $('mic-meter');
+      const mCtx = meterCanvas.getContext('2d');
+      const bins = new Uint8Array(micAnalyser.frequencyBinCount);
+      const drawMeter = () => {
+        vocalState.meterRaf = requestAnimationFrame(drawMeter);
+        micAnalyser.getByteFrequencyData(bins);
+        const avg = bins.reduce((a, b) => a + b, 0) / bins.length / 255;
+        mCtx.clearRect(0, 0, meterCanvas.width, meterCanvas.height);
+        mCtx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#38bdf8';
+        mCtx.fillRect(0, 6, Math.max(8, avg * meterCanvas.width * 1.5), meterCanvas.height - 12);
+      };
+      drawMeter();
+    }
+
+    // Play background music immediately from the start (0s) with real-time karaoke filter
+    vocalState.startOffset = 0;
+    audio.src = song.src;
+    audio.currentTime = 0;
+    audio.volume = Number($('vocal-bg-vol').value || 0.7);
+    applyLiveKaraokeRouting(vocalState.karaokeMode);
+    audio.play().catch(() => {});
+
+    // Non-blocking background decode for high-quality WAV mixing later
+    if (ctx && location.protocol !== 'file:') {
+      fetch(song.src)
+        .then((r) => r.arrayBuffer())
+        .then((arr) => ctx.decodeAudioData(arr))
+        .then((decoded) => { vocalState.bgBuffer = createVocalReducedBuffer(ctx, decoded); })
+        .catch(() => {});
+    }
+
+    const mime = getSupportedRecorderMime();
+    vocalState.mediaRecorder = mime
+      ? new MediaRecorder(vocalState.micStream, { mimeType: mime })
+      : new MediaRecorder(vocalState.micStream);
+
     vocalState.mediaRecorder.ondataavailable = (e) => {
       if (e.data && e.data.size > 0) vocalState.chunks.push(e.data);
     };
     vocalState.mediaRecorder.onstop = () => {
       vocalState.recordedBlob = new Blob(vocalState.chunks, { type: vocalState.mediaRecorder.mimeType || 'audio/webm' });
       $('vocal-result-card').classList.remove('hidden');
-      $('vocal-status').textContent = 'Recording complete! Click Generate Own Voice Song.';
+      $('vocal-status').textContent = 'Recording saved locally! Click "Generate Own Voice Song" below.';
     };
-    vocalState.mediaRecorder.start();
 
+    vocalState.mediaRecorder.start(250);
+    vocalState.isRecording = true;
+    $('vocal-status').textContent = '🔴 Recording your voice + playing background music!';
     $('vocal-timer').textContent = '00:00';
     vocalState.timerId = setInterval(() => {
-      vocalState.seconds += 1;
-      $('vocal-timer').textContent = formatTime(vocalState.seconds).padStart(5, '0');
-      syncActiveLyric(vocalState.startOffset + vocalState.seconds);
+      if (!vocalState.isPaused) {
+        vocalState.seconds += 1;
+        $('vocal-timer').textContent = formatTime(vocalState.seconds).padStart(5, '0');
+      }
     }, 1000);
   }
 
+  function togglePauseVocalRecording() {
+    if (!vocalState.mediaRecorder || !vocalState.isRecording) return;
+    if (!vocalState.isPaused) {
+      vocalState.isPaused = true;
+      if (vocalState.mediaRecorder.state === 'recording') vocalState.mediaRecorder.pause();
+      audio.pause();
+      $('btn-pause-voice').textContent = '▶ Resume';
+      $('vocal-status').textContent = 'Paused.';
+    } else {
+      vocalState.isPaused = false;
+      if (vocalState.mediaRecorder.state === 'paused') vocalState.mediaRecorder.resume();
+      audio.play().catch(() => {});
+      $('btn-pause-voice').textContent = '⏸ Pause';
+      $('vocal-status').textContent = '🔴 Recording resumed!';
+    }
+  }
+
   function stopVocalRecording() {
+    vocalState.isRecording = false;
+    vocalState.isPaused = false;
     clearInterval(vocalState.timerId);
     cancelAnimationFrame(vocalState.meterRaf);
-    if (vocalState.bgSource) {
-      try { vocalState.bgSource.stop(); } catch {}
-      vocalState.bgSource = null;
-    }
+    applyLiveKaraokeRouting(false);
     if (!audio.paused) audio.pause();
     audio.volume = Number($('volume-slider').value || 0.9);
     if (vocalState.mediaRecorder && vocalState.mediaRecorder.state !== 'inactive') {
@@ -1604,6 +1749,7 @@
       vocalState.micStream = null;
     }
     $('btn-record-voice').classList.remove('hidden');
+    $('btn-pause-voice').classList.add('hidden');
     $('btn-stop-voice').classList.add('hidden');
   }
 
@@ -1662,6 +1808,16 @@
         micGain.gain.value = Number($('mix-mic-vol').value || 1.2);
         micSrc.connect(micGain);
         micGain.connect(offCtx.destination);
+
+        if (vocalState.reverbEnabled) {
+          const delay = offCtx.createDelay();
+          delay.delayTime.value = 0.085;
+          const fb = offCtx.createGain();
+          fb.gain.value = 0.16;
+          micGain.connect(delay);
+          delay.connect(fb);
+          fb.connect(offCtx.destination);
+        }
         micSrc.start(0);
 
         const bgSrc = offCtx.createBufferSource();
@@ -1691,13 +1847,17 @@
       showToast('Own Voice Song generated!');
     } catch {
       const url = URL.createObjectURL(vocalState.recordedBlob);
+      const preview = $('vocal-preview-audio');
+      preview.src = url;
+      preview.classList.remove('hidden');
       const dl = $('btn-download-vocal');
       dl.href = url;
       dl.download = `${safeTitle} - AK AKASH Voice.webm`;
       dl.classList.remove('hidden');
-      $('vocal-status').textContent = 'Voice recording ready to download.';
+      $('vocal-status').textContent = 'Voice recording ready to preview & download.';
     }
   }
 
+  populateVocalSongSelect();
   init();
 })();

@@ -235,43 +235,13 @@
         </div>
       </div>
 
-      <!-- Tab: Own Voice Studio (Karaoke + Voice Recorder) -->
+      <!-- Tab: Own Voice Studio Launcher -->
       <div id="tab-vocal" class="studio-tab-pane">
         <div class="vocal-card glass-card">
-          <div class="vocal-head">
-            <div>
-              <div class="small-label">Own Voice Studio</div>
-              <div id="vocal-song-name" class="vocal-song-name">Select a song first</div>
-            </div>
-            <span id="vocal-timer" class="vocal-timer">00:00</span>
-          </div>
-          <p class="muted-text small-text">Plays background music (vocal-reduced) + synced lyrics while recording your voice.</p>
-          <canvas id="mic-meter" width="300" height="32"></canvas>
-          <div class="vocal-actions">
-            <button id="btn-record-voice" class="btn-primary" type="button">🎤 Start Recording</button>
-            <button id="btn-stop-voice" class="btn-secondary hidden" type="button">⏹ Stop</button>
-          </div>
-          <div id="vocal-status" class="muted-text small-text">Ready to record.</div>
-        </div>
-
-        <div class="vocal-lyrics-card glass-card">
-          <div class="vocal-lyrics-head">
-            <span class="small-label">Live Lyrics</span>
-            <button id="btn-vocal-tanglish" class="chip-btn active" type="button">Tanglish: ON</button>
-          </div>
-          <div id="vocal-lyrics-list" class="lyrics-container vocal-lyrics-list"></div>
-        </div>
-
-        <div id="vocal-result-card" class="vocal-result-card glass-card hidden">
-          <div class="small-label">Your Own Voice Song</div>
-          <div class="mix-sliders">
-            <label class="small-text">Voice <input id="mix-mic-vol" type="range" min="0.2" max="2" step="0.1" value="1.2"></label>
-            <label class="small-text">Music <input id="mix-music-vol" type="range" min="0.1" max="1.5" step="0.1" value="0.7"></label>
-          </div>
-          <button id="btn-generate-mix" class="btn-primary btn-sm" type="button">✨ Generate Own Voice Song</button>
-          <audio id="vocal-preview-audio" controls class="hidden"></audio>
-          <a id="btn-download-vocal" class="btn-secondary btn-sm hidden" download="own-voice-song.wav">⬇️ Download to Device</a>
-          <div class="muted-text small-text">Stored only on your device — never uploaded to the website.</div>
+          <div class="small-label">Own Voice Recording Studio</div>
+          <div id="vocal-mini-song" class="vocal-song-name">Select a song to sing</div>
+          <p class="muted-text small-text">Open the dedicated full-screen studio to play background music + synced lyrics while recording your own voice and downloading it locally.</p>
+          <button id="btn-launch-vocal-modal" class="btn-primary" type="button">🎙️ Open Own Voice Studio</button>
         </div>
       </div>
 
@@ -466,6 +436,82 @@
           </div>
           <div id="zen-lyrics-list" class="zen-lyrics-list"></div>
         </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Dedicated Full-Screen Own Voice Recording Studio -->
+  <dialog id="vocal-studio-dialog" class="vocal-studio-dialog" closedby="any" aria-labelledby="vocal-studio-title">
+    <div class="vocal-studio-shell">
+      <header class="vocal-studio-header">
+        <div class="vocal-studio-brand">
+          <span class="vocal-badge">🎙️ OWN VOICE STUDIO</span>
+          <h2 id="vocal-studio-title">Record Your Own Song</h2>
+        </div>
+        <button id="btn-close-vocal-studio" class="icon-btn" type="button" aria-label="Close Own Voice Studio">✕</button>
+      </header>
+
+      <div class="vocal-studio-grid">
+        <!-- Left: Controls & Recorder -->
+        <section class="vocal-controls-col glass-card">
+          <div class="vocal-field">
+            <label for="vocal-song-select" class="small-label">Choose Song</label>
+            <select id="vocal-song-select"></select>
+          </div>
+
+          <div class="vocal-toggles-row">
+            <button id="btn-karaoke-mode" class="chip-btn active" type="button">🎵 Karaoke Vocal Reduce: ON</button>
+            <button id="btn-vocal-countdown" class="chip-btn active" type="button">⏱️ 3-2-1 Countdown: ON</button>
+          </div>
+
+          <div class="vocal-field">
+            <label class="small-label">Background Music Volume <input id="vocal-bg-vol" type="range" min="0" max="1" step="0.05" value="0.7"></label>
+          </div>
+
+          <div class="vocal-meter-box">
+            <div class="vocal-meter-head">
+              <span class="small-label">Microphone Level</span>
+              <span id="vocal-timer" class="vocal-timer">00:00</span>
+            </div>
+            <canvas id="mic-meter" width="380" height="44"></canvas>
+            <div id="vocal-countdown-badge" class="vocal-countdown-badge hidden">3</div>
+          </div>
+
+          <div class="vocal-actions">
+            <button id="btn-record-voice" class="btn-primary" type="button">🎤 Start Recording</button>
+            <button id="btn-pause-voice" class="btn-secondary hidden" type="button">⏸ Pause</button>
+            <button id="btn-stop-voice" class="btn-secondary hidden" type="button">⏹ Stop &amp; Finish</button>
+          </div>
+
+          <div id="vocal-status" class="muted-text small-text">🎧 Tip: Use earphones so only your voice is captured by the mic.</div>
+
+          <div id="vocal-result-card" class="vocal-result-card hidden">
+            <div class="small-label">Mix &amp; Download (Local Device Only)</div>
+            <div class="mix-sliders">
+              <label class="small-text">Your Voice <input id="mix-mic-vol" type="range" min="0.2" max="2" step="0.1" value="1.2"></label>
+              <label class="small-text">BG Music <input id="mix-music-vol" type="range" min="0.1" max="1.5" step="0.1" value="0.7"></label>
+            </div>
+            <div class="vocal-toggles-row">
+              <button id="btn-mix-reverb" class="chip-btn active" type="button">✨ Studio Reverb: ON</button>
+            </div>
+            <button id="btn-generate-mix" class="btn-primary" type="button">✨ Generate Own Voice Song</button>
+            <audio id="vocal-preview-audio" controls class="hidden"></audio>
+            <a id="btn-download-vocal" class="btn-secondary hidden" download="own-voice-song.wav">⬇️ Download Song to Device</a>
+            <div class="muted-text small-text">Saved only on your device — never uploaded to our website.</div>
+          </div>
+        </section>
+
+        <!-- Right: Large Live Synced Lyrics Stage -->
+        <section class="vocal-lyrics-col glass-card">
+          <div class="vocal-lyrics-head">
+            <span class="small-label">Live Synced Lyrics Stage</span>
+            <div class="vocal-lyrics-btns">
+              <button id="btn-vocal-sync-lyrics" class="chip-btn" type="button">↻ Sync</button>
+              <button id="btn-vocal-tanglish" class="chip-btn active" type="button">Tanglish: ON</button>
+            </div>
+          </div>
+          <div id="vocal-lyrics-list" class="vocal-lyrics-stage"></div>
+        </section>
       </div>
     </div>
   </dialog>
