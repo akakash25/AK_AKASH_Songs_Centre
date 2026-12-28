@@ -1,0 +1,16 @@
+# OS & Editor
+.DS_Store
+Thumbs.db
+*.swp
+.vscode/
+.idea/
+
+# Logs & Temp
+*.log
+npm-debug.log*
+scratch/
+
+# Android local build artifacts (CI builds fresh)
+android-build/
+*.jks
+*.keystore

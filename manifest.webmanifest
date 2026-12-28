@@ -1,0 +1,25 @@
+{
+  "name": "AK AKASH's Song Centre",
+  "short_name": "AK AKASH",
+  "description": "Welcome. This is AK AKASH's favorite song center.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#38bdf8",
+  "background_color": "#091324",
+  "icons": [
+    {
+      "src": "assets/logo.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
