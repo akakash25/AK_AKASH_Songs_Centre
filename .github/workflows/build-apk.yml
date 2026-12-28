@@ -34,8 +34,7 @@ jobs:
           mkdir -p android-build/app/src/main/res/mipmap-xxhdpi
           mkdir -p android-build/app/src/main/res/mipmap-xxxhdpi
 
-          cp index.html android-build/app/src/main/assets/www/
-          cp manifest.webmanifest android-build/app/src/main/assets/www/
+          cp index.html studio.html manifest.webmanifest android-build/app/src/main/assets/www/
           cp -r css js assets android-build/app/src/main/assets/www/
 
           OWNER_LOWER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')

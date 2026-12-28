@@ -1243,17 +1243,14 @@
     $('btn-zen-tanglish').addEventListener('click', toggleTanglish);
     $('btn-vocal-tanglish').addEventListener('click', toggleTanglish);
 
-    // Own Voice Studio Modal
+    // Own Voice Studio (Opens dedicated Smule-style studio.html in a new tab/window)
     const openVocalStudio = () => {
-      if (state.currentIndex === -1 && SONGS.length) {
-        state.currentIndex = 0;
-        updatePlayerUI();
-        loadLyricsForSong(SONGS[0]);
-      }
-      if ($('vocal-song-select') && state.currentIndex >= 0) {
-        $('vocal-song-select').value = String(state.currentIndex);
-      }
-      $('vocal-studio-dialog').showModal();
+      const idx = state.currentIndex >= 0 ? state.currentIndex : 0;
+      const songId = SONGS[idx]?.id || 1;
+      if (!audio.paused) audio.pause();
+      const targetUrl = `studio.html?song=${encodeURIComponent(songId)}`;
+      const win = window.open(targetUrl, '_blank');
+      if (!win) location.href = targetUrl;
     };
     $('btn-open-vocal-studio').addEventListener('click', openVocalStudio);
     $('btn-launch-vocal-modal').addEventListener('click', openVocalStudio);

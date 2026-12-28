@@ -1,12 +1,15 @@
-const CACHE_NAME = 'ak-akash-studio-v3';
+const CACHE_NAME = 'ak-akash-studio-v4';
 const APP_SHELL = [
   './',
   './index.html',
+  './studio.html',
   './manifest.webmanifest',
   './assets/logo.png',
   './css/styles.css',
+  './css/studio.css',
   './js/songs.js',
-  './js/app.js'
+  './js/app.js',
+  './js/studio.js'
 ];
 
 self.addEventListener('install', (event) => {

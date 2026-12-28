@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en" data-studio-theme="smule-neon">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1024">
+  <title>AK AKASH · Own Voice Recording Studio</title>
+  <link rel="icon" type="image/png" href="assets/logo.png">
+  <link rel="stylesheet" href="css/studio.css">
+</head>
+<body>
+  <div class="stage-bg" aria-hidden="true">
+    <span class="spot s1"></span>
+    <span class="spot s2"></span>
+  </div>
+
+  <div class="studio-page">
+    <!-- Top Bar -->
+    <header class="studio-topbar glass">
+      <div class="topbar-left">
+        <a href="index.html" class="back-btn" title="Back to Song Centre">← Library</a>
+        <img src="assets/logo.png" alt="AK AKASH" class="topbar-logo">
+        <div>
+          <div class="topbar-badge">SMULE-STYLE VOCAL STUDIO · AK AKASH</div>
+          <h1 id="studio-song-title" class="topbar-title">Own Voice Studio</h1>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <div class="theme-pills" role="group" aria-label="Studio Stage Theme">
+          <button class="pill active" data-stage-theme="smule-neon" type="button">Smule Neon</button>
+          <button class="pill" data-stage-theme="azure" type="button">Midnight Azure</button>
+          <button class="pill" data-stage-theme="gold" type="button">Gold Stage</button>
+          <button class="pill" data-stage-theme="warm" type="button">Acoustic</button>
+        </div>
+        <select id="studio-song-select" aria-label="Select Song"></select>
+      </div>
+    </header>
+
+    <!-- Live Score HUD -->
+    <section class="score-hud glass" aria-label="Live Performance Metrics">
+      <div class="hud-stat">
+        <span class="hud-label">SCORE</span>
+        <strong id="hud-score" class="hud-val">0</strong>
+      </div>
+      <div class="hud-stat">
+        <span class="hud-label">PITCH</span>
+        <strong id="hud-pitch" class="hud-val">—</strong>
+      </div>
+      <div class="hud-stat">
+        <span class="hud-label">RHYTHM</span>
+        <strong id="hud-rhythm" class="hud-val">—</strong>
+      </div>
+      <div class="hud-stat">
+        <span class="hud-label">STREAK</span>
+        <strong id="hud-streak" class="hud-val">0x</strong>
+      </div>
+      <div class="hud-stat">
+        <span class="hud-label">LATENCY</span>
+        <strong id="hud-latency" class="hud-val">0 ms</strong>
+      </div>
+      <div class="hud-stat">
+        <span class="hud-label">TIMER</span>
+        <strong id="studio-timer" class="hud-val">00:00</strong>
+      </div>
+    </section>
+
+    <!-- Main Studio Stage -->
+    <main class="studio-main">
+      <!-- Left: Pitch Lane + Teleprompter Lyrics -->
+      <section class="stage-col glass">
+        <div class="pitch-lane-wrap">
+          <div class="lane-header">
+            <span class="small-label">Live Pitch &amp; Rhythm Lane</span>
+            <span id="detected-note" class="note-badge">Note: —</span>
+          </div>
+          <canvas id="pitch-lane-canvas" width="760" height="150"></canvas>
+          <div id="countdown-overlay" class="countdown-overlay hidden">3</div>
+        </div>
+
+        <div class="lyrics-stage-wrap">
+          <div class="lyrics-stage-head">
+            <span class="small-label">Teleprompter Lyrics</span>
+            <div class="lyrics-stage-btns">
+              <button id="btn-sync-lyrics" class="chip-btn" type="button">↻ Sync LRCLIB</button>
+              <button id="btn-tanglish" class="chip-btn active" type="button">Tanglish: ON</button>
+              <button id="btn-toggle-lrc" class="chip-btn" type="button">Paste .lrc</button>
+            </div>
+          </div>
+
+          <div id="teleprompter-box" class="teleprompter-box">
+            <div id="lyric-prev" class="tp-line tp-prev">Ready to sing...</div>
+            <div id="lyric-curr" class="tp-line tp-curr">Press Start Recording to begin!</div>
+            <div id="lyric-next" class="tp-line tp-next">Background music + lyrics will play together.</div>
+          </div>
+
+          <div id="lyrics-scroll-list" class="lyrics-scroll-list"></div>
+
+          <div id="lrc-paste-box" class="lrc-paste-box hidden">
+            <textarea id="lrc-textarea" rows="4" placeholder="[00:12.00] Paste synced .lrc lyrics here..."></textarea>
+            <button id="btn-apply-lrc" class="btn-primary btn-sm" type="button">Apply Lyrics</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: Vocal FX, Latency, Mic & Export -->
+      <aside class="controls-col glass">
+        <div class="panel-block">
+          <div class="small-label">Vocal FX Preset (Smule Style)</div>
+          <div id="fx-presets" class="fx-grid">
+            <button class="fx-btn active" data-fx="studio" type="button">🎙️ Studio</button>
+            <button class="fx-btn" data-fx="superstar" type="button">🌟 Superstar</button>
+            <button class="fx-btn" data-fx="concert" type="button">🏟️ Concert Hall</button>
+            <button class="fx-btn" data-fx="indie" type="button">🎸 Indie Warm</button>
+            <button class="fx-btn" data-fx="raw" type="button">🎚️ Dry / Raw</button>
+          </div>
+        </div>
+
+        <div class="panel-block">
+          <div class="row-between">
+            <span class="small-label">Karaoke &amp; Monitor</span>
+            <button id="btn-karaoke-reduce" class="chip-btn active" type="button">Vocal Reduce: ON</button>
+          </div>
+          <div class="slider-row">
+            <label>BG Music Vol <span id="lbl-bg-vol">70%</span></label>
+            <input id="sl-bg-vol" type="range" min="0" max="1" step="0.05" value="0.7">
+          </div>
+          <div class="row-between">
+            <span class="small-text">Earphone Voice Monitor</span>
+            <button id="btn-monitor" class="chip-btn" type="button">Monitor: OFF</button>
+          </div>
+          <div class="slider-row">
+            <label>Tempo / Speed <span id="lbl-tempo">1.00x</span></label>
+            <input id="sl-tempo" type="range" min="0.8" max="1.2" step="0.05" value="1">
+          </div>
+        </div>
+
+        <div class="panel-block">
+          <div class="row-between">
+            <span class="small-label">Audio Latency Sync</span>
+            <button id="btn-auto-latency" class="chip-btn" type="button">⚡ Auto-Detect</button>
+          </div>
+          <div class="slider-row">
+            <label>Mic Offset <span id="lbl-latency">0 ms</span></label>
+            <input id="sl-latency" type="range" min="-250" max="250" step="10" value="0">
+          </div>
+          <div class="row-between">
+            <span class="small-text">3-2-1 Countdown</span>
+            <button id="btn-countdown" class="chip-btn active" type="button">ON</button>
+          </div>
+        </div>
+
+        <div class="panel-block">
+          <div class="small-label">Mic Input Level</div>
+          <canvas id="mic-meter-canvas" width="320" height="32"></canvas>
+          <div class="rec-buttons">
+            <button id="btn-start-rec" class="btn-record" type="button">🎤 Start Recording</button>
+            <button id="btn-pause-rec" class="btn-secondary hidden" type="button">⏸ Pause</button>
+            <button id="btn-stop-rec" class="btn-stop hidden" type="button">⏹ Finish Song</button>
+          </div>
+          <div id="rec-status" class="muted-text small-text">🎧 Use earphones for studio-grade separation.</div>
+        </div>
+
+        <!-- Post-Recording Score Card & Local Mix/Download -->
+        <div id="result-panel" class="panel-block result-panel hidden">
+          <div class="scorecard-header">
+            <div>
+              <div class="small-label">Performance Score Card</div>
+              <div id="final-score-text" class="final-score">0 pts</div>
+            </div>
+            <div id="final-grade" class="grade-badge">S</div>
+          </div>
+          <div class="score-bars">
+            <div class="sbar"><span>Lyrics Sync</span><strong id="sc-lyrics">0%</strong></div>
+            <div class="sbar"><span>Rhythm</span><strong id="sc-rhythm">0%</strong></div>
+            <div class="sbar"><span>Pitch</span><strong id="sc-pitch">0%</strong></div>
+            <div class="sbar"><span>Latency</span><strong id="sc-latency">0 ms</strong></div>
+          </div>
+
+          <div class="slider-row">
+            <label>Mix Voice <span id="lbl-mix-mic">120%</span></label>
+            <input id="sl-mix-mic" type="range" min="0.2" max="2" step="0.1" value="1.2">
+          </div>
+          <div class="slider-row">
+            <label>Mix BG Music <span id="lbl-mix-bg">70%</span></label>
+            <input id="sl-mix-bg" type="range" min="0.1" max="1.5" step="0.1" value="0.7">
+          </div>
+
+          <button id="btn-generate-song" class="btn-record" type="button">✨ Generate Own Voice Song</button>
+          <audio id="preview-player" controls class="hidden"></audio>
+          <a id="btn-download-song" class="btn-download hidden" download="own-voice-song.wav">⬇️ Download Song to Device</a>
+          <div class="muted-text small-text">Saved locally on your device only — never uploaded.</div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <audio id="bg-audio" preload="auto"></audio>
+  <script src="js/songs.js"></script>
+  <script src="js/studio.js"></script>
+</body>
+</html>
