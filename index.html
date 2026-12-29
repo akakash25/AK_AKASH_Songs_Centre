@@ -129,19 +129,36 @@
       <!-- Offline Mode / Vault Banner -->
       <section id="offline-banner" class="offline-banner glass-card hidden" aria-label="Offline Mode and Downloads">
         <div class="offline-banner-top">
-          <div>
-            <div id="offline-mode-badge" class="offline-badge">✈️ OFFLINE MODE</div>
-            <h3 id="offline-banner-title" class="offline-banner-title">Offline Song Vault</h3>
-            <p id="offline-storage-info" class="muted-text small-text" aria-live="polite">0 tracks saved · 0 MB in app storage</p>
+          <div class="offline-title-group">
+            <span id="offline-mode-badge" class="offline-badge">✈️ OFFLINE MODE</span>
+            <h2 id="offline-banner-title" class="offline-banner-title">Offline Song Vault</h2>
           </div>
-          <button id="btn-exit-offline" class="btn-primary btn-sm" type="button">🌐 Exit Offline Mode</button>
+          <button id="btn-exit-offline" class="btn-secondary btn-sm" type="button">🌐 Back Online</button>
         </div>
-        <div class="offline-actions">
-          <button id="btn-dl-batch" class="btn-secondary btn-sm" type="button">⬇ Save Next 5</button>
-          <button id="btn-dl-all" class="btn-secondary btn-sm" type="button">⬇ Save All</button>
-          <button id="btn-dl-cancel" class="btn-danger-ghost btn-sm hidden" type="button">✕ Cancel</button>
-          <button id="btn-dl-clear" class="btn-danger-ghost btn-sm" type="button">🗑 Clear Saved</button>
+
+        <div class="offline-meter-row">
+          <div class="offline-meter-meta">
+            <span id="offline-storage-info" class="small-text muted-text" aria-live="polite">0 / 55 songs saved · 0 MB</span>
+            <span id="offline-pct-label" class="small-text offline-pct">0%</span>
+          </div>
+          <div class="offline-progress-track">
+            <div id="offline-vault-fill" class="offline-progress-fill"></div>
+          </div>
         </div>
+
+        <div class="offline-toolbar">
+          <div class="offline-primary-btns">
+            <button id="btn-offline-play" class="btn-primary btn-sm" type="button">▶ Play Saved</button>
+            <button id="btn-offline-shuffle" class="btn-secondary btn-sm" type="button">🔀 Shuffle</button>
+          </div>
+          <div class="offline-dl-btns">
+            <button id="btn-dl-batch" class="chip-btn" type="button">⬇ Save 5</button>
+            <button id="btn-dl-all" class="chip-btn" type="button">⬇ Save All</button>
+            <button id="btn-dl-cancel" class="btn-danger-ghost btn-sm hidden" type="button">✕ Cancel</button>
+            <button id="btn-dl-clear" class="btn-danger-ghost btn-sm" type="button">🗑 Clear</button>
+          </div>
+        </div>
+
         <div id="offline-dl-progress" class="offline-dl-progress hidden" aria-live="polite">
           <div class="offline-progress-track">
             <div id="offline-progress-fill" class="offline-progress-fill"></div>

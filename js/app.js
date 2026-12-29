@@ -858,7 +858,7 @@
               <div class="track-art" style="background:${song.gradient}" aria-hidden="true">${artContent}</div>
               <div class="track-info">
                 <div class="track-title">${highlightMatch(song.title, q)}</div>
-                <div class="track-sub">${escapeHTML(song.movie)} · ${escapeHTML(song.singer)}${isSaved ? ' · ✓ Offline' : ''}</div>
+                <div class="track-sub">${escapeHTML(song.movie)} · ${escapeHTML(song.singer)}${isSaved && !state.offlineMode ? ' · ✓ Saved' : ''}</div>
               </div>
             </button>
             <div class="track-actions">
@@ -1964,8 +1964,13 @@
       if (badge) badge.textContent = String(items.length);
       const info = $('offline-storage-info');
       if (info) {
-        info.textContent = `${items.length} / ${SONGS.length} songs saved · ${window.AK_OFFLINE.formatBytes(totalBytes)} in app storage`;
+        info.textContent = `${items.length} of ${SONGS.length} songs saved · ${window.AK_OFFLINE.formatBytes(totalBytes)} in app storage`;
       }
+      const pct = SONGS.length ? Math.round((items.length / SONGS.length) * 100) : 0;
+      const pctLabel = $('offline-pct-label');
+      if (pctLabel) pctLabel.textContent = `${pct}%`;
+      const vaultFill = $('offline-vault-fill');
+      if (vaultFill) vaultFill.style.width = `${pct}%`;
       renderTracklist();
     } catch {}
   }
@@ -1995,18 +2000,22 @@
 
     const badge = $('offline-mode-badge');
     const title = $('offline-banner-title');
+    const canDownload = navigator.onLine && !state.offlineMode;
+    $('btn-dl-batch')?.classList.toggle('hidden', !canDownload);
+    $('btn-dl-all')?.classList.toggle('hidden', !canDownload);
+
     if (badge && title) {
       if (state.offlineMode) {
-        badge.textContent = !navigator.onLine ? '✈️ AUTO OFFLINE (NO INTERNET)' : state.offlineManual ? '✈️ OFFLINE MODE (MANUAL)' : '✈️ AUTO OFFLINE (POOR NETWORK)';
-        title.textContent = 'Playing Saved Songs from App Storage';
+        badge.textContent = !navigator.onLine ? '✈️ OFFLINE · NO INTERNET' : state.offlineManual ? '✈️ OFFLINE MODE' : '✈️ OFFLINE · POOR NETWORK';
+        title.textContent = 'Your Saved Offline Music';
       } else {
-        badge.textContent = '📥 DOWNLOAD MANAGER (ONLINE)';
+        badge.textContent = '📥 DOWNLOAD MANAGER';
         title.textContent = 'Save Songs for Offline Mode';
       }
     }
 
     if (state.offlineMode) {
-      $('view-title').textContent = 'Offline Songs (App Storage)';
+      $('view-title').textContent = 'Saved Offline Songs';
     }
   }
 
@@ -2102,6 +2111,20 @@
       setOfflineMode(!state.offlineMode, !state.offlineMode);
     });
     $('btn-exit-offline')?.addEventListener('click', () => setOfflineMode(false, false));
+    $('btn-offline-play')?.addEventListener('click', () => {
+      const saved = SONGS.filter((s) => state.downloadedMap.has(s.id));
+      if (!saved.length) return showToast('Save songs while online first');
+      const idx = SONGS.findIndex((s) => s.id === saved[0].id);
+      if (idx !== -1) playTrackByIndex(idx);
+    });
+    $('btn-offline-shuffle')?.addEventListener('click', () => {
+      const saved = SONGS.filter((s) => state.downloadedMap.has(s.id));
+      if (!saved.length) return showToast('Save songs while online first');
+      state.shuffle = true;
+      const pick = saved[Math.floor(Math.random() * saved.length)];
+      const idx = SONGS.findIndex((s) => s.id === pick.id);
+      if (idx !== -1) playTrackByIndex(idx);
+    });
     $('btn-dl-batch')?.addEventListener('click', () => downloadBatch(5));
     $('btn-dl-all')?.addEventListener('click', () => downloadBatch(SONGS.length));
     $('btn-dl-cancel')?.addEventListener('click', () => {
