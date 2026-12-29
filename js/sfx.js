@@ -243,7 +243,9 @@
 
     const info = classifyButton(btn);
     playSound(info.sound);
-    spawnRipple(btn, e.clientX, e.clientY, info.fx || 'accent');
+    if (!btn.classList.contains('lyric-line')) {
+      spawnRipple(btn, e.clientX, e.clientY, info.fx || 'accent');
+    }
     if (info.particles) {
       const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
       spawnParticles(e.clientX, e.clientY, info.particles, accent);

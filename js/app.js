@@ -1065,9 +1065,55 @@
     }
   }
 
-  async function loadLyricsForSong(song) {
+  const LYRICS_CACHE_KEY = 'ak_akash_lyrics_cache';
+  const lyricsCache = loadJSON(LYRICS_CACHE_KEY, {});
+  let lyricsReqSeq = 0;
+
+  async function queryLRCLIB(query) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const res = await fetch(`https://lrclib.net/api/search?q=${encodeURIComponent(query)}`);
+        if (res.status === 429 || res.status >= 500) {
+          await new Promise((r) => setTimeout(r, 350));
+          continue;
+        }
+        if (!res.ok) return [];
+        const items = await res.json();
+        return Array.isArray(items) ? items : [];
+      } catch {
+        if (attempt === 0) await new Promise((r) => setTimeout(r, 250));
+      }
+    }
+    return [];
+  }
+
+  async function fetchBestLyrics(song) {
+    const queries = [];
+    if (song.lyricQuery) queries.push(song.lyricQuery);
+    const isIndep = /independent/i.test(song.movie || '');
+    if (song.movie && !isIndep) queries.push(`${song.title} ${song.movie}`);
+    const primarySinger = (song.singer || '').split(',')[0].trim();
+    if (primarySinger) queries.push(`${song.title} ${primarySinger}`);
+    queries.push(song.title);
+
+    let plainFallback = null;
+    for (const q of [...new Set(queries)]) {
+      const items = await queryLRCLIB(q);
+      const synced = items.find((x) => x.syncedLyrics);
+      if (synced) return { raw: synced.syncedLyrics, synced: true };
+      if (!plainFallback) {
+        const plain = items.find((x) => x.plainLyrics);
+        if (plain) plainFallback = { raw: plain.plainLyrics, synced: false };
+      }
+    }
+    return plainFallback;
+  }
+
+  async function loadLyricsForSong(song, forceRefresh = false) {
     if (!song) return;
+    const mySeq = ++lyricsReqSeq;
     state.activeLyricIdx = -1;
+
     if (state.customLyrics[song.id]) {
       $('lyrics-status').textContent = 'Custom lyrics loaded.';
       state.parsedLyrics = parseLRC(state.customLyrics[song.id]);
@@ -1075,27 +1121,32 @@
       return;
     }
 
-    $('lyrics-status').textContent = `Searching LRCLIB for "${song.title}"...`;
+    if (!forceRefresh && lyricsCache[song.id]) {
+      const cached = lyricsCache[song.id];
+      $('lyrics-status').textContent = cached.synced ? 'Synced lyrics (cached)' : 'Lyrics (cached)';
+      state.parsedLyrics = parseLRC(cached.raw);
+      renderLyrics();
+      return;
+    }
+
+    $('lyrics-status').textContent = `Loading lyrics for "${song.title}"...`;
     state.parsedLyrics = [];
     renderLyrics();
 
-    try {
-      const q = encodeURIComponent(`${song.title} ${song.movie}`);
-      const res = await fetch(`https://lrclib.net/api/search?q=${q}`);
-      if (!res.ok) throw new Error('LRCLIB unavailable');
-      const items = await res.json();
-      const match = Array.isArray(items) && items.find((x) => x.syncedLyrics || x.plainLyrics);
-      if (!match) {
-        $('lyrics-status').textContent = 'No lyrics found on LRCLIB. Paste or import .lrc!';
-        return;
-      }
-      const raw = match.syncedLyrics || match.plainLyrics;
-      $('lyrics-status').textContent = match.syncedLyrics ? 'Synced lyrics from LRCLIB' : 'Plain lyrics from LRCLIB';
-      state.parsedLyrics = parseLRC(raw);
+    const found = await fetchBestLyrics(song);
+    if (mySeq !== lyricsReqSeq) return; // Ignore stale response after rapid track switch
+
+    if (!found) {
+      $('lyrics-status').textContent = 'No lyrics on LRCLIB for this track. You can paste or import .lrc!';
       renderLyrics();
-    } catch {
-      $('lyrics-status').textContent = 'Offline or LRCLIB unreachable. Import .lrc anytime.';
+      return;
     }
+
+    lyricsCache[song.id] = found;
+    saveJSON(LYRICS_CACHE_KEY, lyricsCache);
+    $('lyrics-status').textContent = found.synced ? 'Synced lyrics from LRCLIB' : 'Plain lyrics from LRCLIB';
+    state.parsedLyrics = parseLRC(found.raw);
+    renderLyrics();
   }
 
   // =========================================================
@@ -1564,7 +1615,8 @@
     $('btn-zen-tanglish').addEventListener('click', toggleTanglish);
 
     $('btn-fetch-lyrics').addEventListener('click', () => {
-      if (SONGS[state.currentIndex]) loadLyricsForSong(SONGS[state.currentIndex]);
+      const target = SONGS[state.currentIndex] || SONGS[0];
+      if (target) loadLyricsForSong(target, true);
     });
     $('btn-toggle-lrc-editor').addEventListener('click', () => {
       const hidden = $('lrc-editor-box').classList.toggle('hidden');

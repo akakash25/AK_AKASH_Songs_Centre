@@ -97,7 +97,7 @@ html, body {
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* Tactile button ripple & particle FX */
-button, a.back-btn, a.btn-download { position: relative; overflow: hidden; }
+button:not(.lyric-line), a.back-btn, a.btn-download { position: relative; overflow: hidden; }
 .fx-host { position: relative; overflow: hidden; }
 
 .fx-ripple {
@@ -293,7 +293,7 @@ button, a.back-btn, a.btn-download { position: relative; overflow: hidden; }
 .tp-curr { font-size: 1.35rem; font-weight: 800; color: var(--accent); min-height: 1.5em; }
 
 .lyrics-scroll-list {
-  max-height: 220px;
+  max-height: 240px;
   overflow-y: auto;
   padding: 10px;
   border-radius: 12px;
@@ -304,14 +304,22 @@ button, a.back-btn, a.btn-download { position: relative; overflow: hidden; }
 }
 
 .lyric-line {
-  font-size: 0.9rem;
+  display: block;
+  width: 100%;
+  flex: 0 0 auto;
+  min-height: auto;
+  overflow: visible;
+  font-size: 0.92rem;
+  line-height: 1.45;
   color: var(--muted);
   cursor: pointer;
   background: none;
   border: none;
   text-align: left;
-  padding: 3px 6px;
+  padding: 4px 6px;
   border-radius: 6px;
+  white-space: normal;
+  word-wrap: break-word;
 }
 .lyric-line:hover { color: var(--text); background: rgba(255, 255, 255, 0.06); }
 .lyric-line.active { color: var(--accent); font-weight: 700; }
@@ -412,6 +420,7 @@ button, a.back-btn, a.btn-download { position: relative; overflow: hidden; }
 .takes-list { display: flex; flex-direction: column; gap: 6px; max-height: 150px; overflow-y: auto; }
 .take-item {
   display: flex;
+  flex-shrink: 0;
   justify-content: space-between;
   align-items: center;
   padding: 6px 10px;

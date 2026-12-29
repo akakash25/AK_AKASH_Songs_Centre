@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ak-akash-studio-v7';
+const CACHE_NAME = 'ak-akash-studio-v8';
 const APP_SHELL = [
   './',
   './index.html',

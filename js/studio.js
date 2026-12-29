@@ -309,22 +309,77 @@
     }
   }
 
-  async function fetchLyricsForCurrentSong() {
+  const LYRICS_CACHE_KEY = 'ak_akash_lyrics_cache';
+  let studioLyricsSeq = 0;
+
+  function loadStudioLyricsCache() {
+    try { return JSON.parse(localStorage.getItem(LYRICS_CACHE_KEY) || '{}'); } catch { return {}; }
+  }
+
+  function saveStudioLyricsCache(obj) {
+    try { localStorage.setItem(LYRICS_CACHE_KEY, JSON.stringify(obj)); } catch {}
+  }
+
+  async function queryLRCLIB(query) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const res = await fetch(`https://lrclib.net/api/search?q=${encodeURIComponent(query)}`);
+        if (res.status === 429 || res.status >= 500) {
+          await new Promise((r) => setTimeout(r, 350));
+          continue;
+        }
+        if (!res.ok) return [];
+        const items = await res.json();
+        return Array.isArray(items) ? items : [];
+      } catch {
+        if (attempt === 0) await new Promise((r) => setTimeout(r, 250));
+      }
+    }
+    return [];
+  }
+
+  async function fetchLyricsForCurrentSong(forceRefresh = false) {
     const song = SONGS[state.songIndex];
     if (!song) return;
+    const mySeq = ++studioLyricsSeq;
     state.activeLyricIdx = -1;
-    $('lyric-curr').textContent = `Syncing lyrics for "${song.title}"...`;
-    try {
-      const q = encodeURIComponent(`${song.title} ${song.movie}`);
-      const res = await fetch(`https://lrclib.net/api/search?q=${q}`);
-      const data = await res.json();
-      const match = Array.isArray(data) && data.find((x) => x.syncedLyrics || x.plainLyrics);
-      state.parsedLyrics = match ? parseLRC(match.syncedLyrics || match.plainLyrics) : [];
+
+    const cache = loadStudioLyricsCache();
+    if (!forceRefresh && cache[song.id]) {
+      state.parsedLyrics = parseLRC(cache[song.id].raw);
       renderLyrics();
-    } catch {
-      state.parsedLyrics = [];
-      renderLyrics();
+      return;
     }
+
+    $('lyric-curr').textContent = `Syncing lyrics for "${song.title}"...`;
+    const queries = [];
+    if (song.lyricQuery) queries.push(song.lyricQuery);
+    const isIndep = /independent/i.test(song.movie || '');
+    if (song.movie && !isIndep) queries.push(`${song.title} ${song.movie}`);
+    const primarySinger = (song.singer || '').split(',')[0].trim();
+    if (primarySinger) queries.push(`${song.title} ${primarySinger}`);
+    queries.push(song.title);
+
+    let found = null;
+    for (const q of [...new Set(queries)]) {
+      const items = await queryLRCLIB(q);
+      const synced = items.find((x) => x.syncedLyrics);
+      if (synced) { found = { raw: synced.syncedLyrics, synced: true }; break; }
+      if (!found) {
+        const plain = items.find((x) => x.plainLyrics);
+        if (plain) found = { raw: plain.plainLyrics, synced: false };
+      }
+    }
+
+    if (mySeq !== studioLyricsSeq) return;
+    if (found) {
+      cache[song.id] = found;
+      saveStudioLyricsCache(cache);
+      state.parsedLyrics = parseLRC(found.raw);
+    } else {
+      state.parsedLyrics = [];
+    }
+    renderLyrics();
   }
 
   function showCallout(text) {
@@ -1146,7 +1201,7 @@
       renderLyrics();
     });
 
-    $('btn-sync-lyrics').addEventListener('click', fetchLyricsForCurrentSong);
+    $('btn-sync-lyrics').addEventListener('click', () => fetchLyricsForCurrentSong(true));
     $('btn-toggle-lrc').addEventListener('click', () => {
       const hidden = $('lrc-paste-box').classList.toggle('hidden');
       $('btn-toggle-lrc').setAttribute('aria-expanded', hidden ? 'false' : 'true');

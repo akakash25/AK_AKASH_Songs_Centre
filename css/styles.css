@@ -187,7 +187,7 @@ button { cursor: pointer; border: none; background: none; }
    Tactile Button Ripple & Particle FX
    ========================================================= */
 .fx-host { position: relative; overflow: hidden; }
-button, .btn-primary, .btn-secondary, .btn-ghost, .btn-pill, .icon-btn, .chip-btn, .nav-item, .studio-tab, .ambient-toggle, .theme-dot, .track-main-btn {
+button:not(.lyric-line), .btn-primary, .btn-secondary, .btn-ghost, .btn-pill, .icon-btn, .chip-btn, .nav-item, .studio-tab, .ambient-toggle, .theme-dot, .track-main-btn {
   position: relative;
   overflow: hidden;
 }
@@ -486,6 +486,7 @@ button, .btn-primary, .btn-secondary, .btn-ghost, .btn-pill, .icon-btn, .chip-bt
 .nav-item {
   display: flex;
   align-items: center;
+  flex-shrink: 0;
   gap: 10px;
   padding: 10px 12px;
   border-radius: 12px;
@@ -823,18 +824,25 @@ select option { background: var(--bg-base); color: var(--text); }
   background: rgba(0, 0, 0, 0.22);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 
 .lyric-line {
-  font-size: 0.9rem;
-  line-height: 1.45;
+  display: block;
+  width: 100%;
+  flex: 0 0 auto;
+  min-height: auto;
+  overflow: visible;
+  font-size: 0.92rem;
+  line-height: 1.48;
   color: var(--text-muted);
   cursor: pointer;
   transition: color 0.15s ease, transform 0.15s ease;
   text-align: left;
-  padding: 2px 4px;
+  padding: 4px 6px;
   border-radius: 6px;
+  white-space: normal;
+  word-wrap: break-word;
 }
 
 .lyric-line:hover { color: var(--text); background: var(--surface-hover); }
@@ -880,6 +888,7 @@ select option { background: var(--bg-base); color: var(--text); }
 
 .queue-item {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: space-between;
   padding: 7px 10px;
