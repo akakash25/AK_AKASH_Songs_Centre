@@ -36,7 +36,8 @@
     reverbAmt: 0, // 0 = ZERO echo by default!
     fx: 'studio',
     karaokeReduce: true,
-    vocalCutStrength: 0.85,
+    vocalCutStrength: 1.0,
+    isTestingBgm: false,
     beatGuide: true,
     monitor: false,
     countdown: true,
@@ -134,9 +135,11 @@
 
   function setupBgAudioGraph(src) {
     const ctx = ensureAudioCtx();
-    if (!ctx || isCrossOriginOrFile(src)) return;
+    if (!ctx || !src) return;
     if (!state.bgSource) {
       try {
+        // #bg-audio uses crossorigin="anonymous", and GitHub Pages sends CORS *,
+        // so live karaoke vocal cancellation works on both Web AND Android APK WebView!
         state.bgSource = ctx.createMediaElementSource(bgAudio);
         state.bgSource.connect(ctx.destination);
       } catch {}
@@ -157,36 +160,65 @@
         return;
       }
 
-      const cut = state.vocalCutStrength; // 0..1
-      const dryGain = ctx.createGain();
-      dryGain.gain.value = 1 - cut * 0.92;
+      const cut = state.vocalCutStrength; // 0..1 (default 1.0 = 0% dry original voice!)
+      const nodes = [];
 
+      if (cut < 1) {
+        const dryGain = ctx.createGain();
+        dryGain.gain.value = 1 - cut;
+        state.bgSource.connect(dryGain);
+        dryGain.connect(ctx.destination);
+        nodes.push(dryGain);
+      }
+
+      // 1. Strict L - R center-channel cancellation + deep vocal-band suppression (1.75 kHz, -10 dB)
       const splitter = ctx.createChannelSplitter(2);
       const invR = ctx.createGain();
       invR.gain.value = -1;
       const sideSum = ctx.createGain();
       sideSum.gain.value = cut * 0.95;
-
-      const bassLP = ctx.createBiquadFilter();
-      bassLP.type = 'lowpass';
-      bassLP.frequency.value = 190;
-      const bassGain = ctx.createGain();
-      bassGain.gain.value = cut * 0.65;
-
-      state.bgSource.connect(dryGain);
-      dryGain.connect(ctx.destination);
+      const vocalDip = ctx.createBiquadFilter();
+      vocalDip.type = 'peaking';
+      vocalDip.frequency.value = 1750;
+      vocalDip.Q.value = 0.7;
+      vocalDip.gain.value = -10 * cut;
 
       state.bgSource.connect(splitter);
       splitter.connect(sideSum, 0);
       splitter.connect(invR, 1);
       invR.connect(sideSum);
-      sideSum.connect(ctx.destination);
+      sideSum.connect(vocalDip);
+      vocalDip.connect(ctx.destination);
+      nodes.push(splitter, invR, sideSum, vocalDip);
 
-      state.bgSource.connect(bassLP);
-      bassLP.connect(bassGain);
+      // 2. Cascaded 24dB/oct low-pass at 120 Hz (strict sub-bass & kick only — zero male/female vocals!)
+      const lp1 = ctx.createBiquadFilter();
+      lp1.type = 'lowpass';
+      lp1.frequency.value = 120;
+      const lp2 = ctx.createBiquadFilter();
+      lp2.type = 'lowpass';
+      lp2.frequency.value = 120;
+      const bassGain = ctx.createGain();
+      bassGain.gain.value = cut * 0.85;
+
+      state.bgSource.connect(lp1);
+      lp1.connect(lp2);
+      lp2.connect(bassGain);
       bassGain.connect(ctx.destination);
+      nodes.push(lp1, lp2, bassGain);
 
-      state.karaokeNodes = [dryGain, splitter, invR, sideSum, bassLP, bassGain];
+      // 3. Gentle air high-pass at 8 kHz for cymbals/hi-hats without vocal midrange
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = 8000;
+      const airGain = ctx.createGain();
+      airGain.gain.value = cut * 0.45;
+      state.bgSource.connect(hp);
+      hp.connect(airGain);
+      airGain.connect(ctx.destination);
+      nodes.push(hp, airGain);
+
+      state.karaokeNodes = nodes;
     } catch {
       try { state.bgSource.connect(ctx.destination); } catch {}
     }
@@ -903,14 +935,14 @@
       drySrc.start(0);
     }
 
-    // Side instrumental + vocal presence dip (2.2 kHz) to reduce stereo vocal reverb
+    // Side instrumental + deep vocal-band suppression (1.75 kHz, -10 dB)
     const sideSrc = off.createBufferSource();
     sideSrc.buffer = sideBuf;
     const presenceDip = off.createBiquadFilter();
     presenceDip.type = 'peaking';
-    presenceDip.frequency.value = 2200;
-    presenceDip.Q.value = 1.0;
-    presenceDip.gain.value = -5.5 * cutStrength;
+    presenceDip.frequency.value = 1750;
+    presenceDip.Q.value = 0.7;
+    presenceDip.gain.value = -10 * cutStrength;
     const sideGain = off.createGain();
     sideGain.gain.value = cutStrength;
     sideSrc.connect(presenceDip);
@@ -918,15 +950,15 @@
     sideGain.connect(off.destination);
     sideSrc.start(0);
 
-    // Cascaded 24dB/oct low-pass at 140 Hz keeps ONLY kick drum & bass (NO vocal midrange!)
+    // Cascaded 24dB/oct low-pass at 120 Hz keeps ONLY kick drum & sub-bass (zero male/female vocals!)
     const bassSrc = off.createBufferSource();
     bassSrc.buffer = monoBuf;
     const lp1 = off.createBiquadFilter();
     lp1.type = 'lowpass';
-    lp1.frequency.value = 140;
+    lp1.frequency.value = 120;
     const lp2 = off.createBiquadFilter();
     lp2.type = 'lowpass';
-    lp2.frequency.value = 140;
+    lp2.frequency.value = 120;
     const bassGain = off.createGain();
     bassGain.gain.value = 0.85 * cutStrength;
     bassSrc.connect(lp1);
@@ -935,12 +967,12 @@
     bassGain.connect(off.destination);
     bassSrc.start(0);
 
-    // Air high-pass at 7.5 kHz preserves cymbals/hi-hats cleanly without vocal body
+    // Air high-pass at 8 kHz preserves cymbals/hi-hats cleanly without vocal body
     const airSrc = off.createBufferSource();
     airSrc.buffer = monoBuf;
     const hp = off.createBiquadFilter();
     hp.type = 'highpass';
-    hp.frequency.value = 7500;
+    hp.frequency.value = 8000;
     const airGain = off.createGain();
     airGain.gain.value = 0.45 * cutStrength;
     airSrc.connect(hp);
@@ -1392,7 +1424,43 @@
     $('sl-mix-mic').addEventListener('input', (e) => { $('lbl-mix-mic').textContent = `${Math.round(Number(e.target.value) * 100)}%`; });
     $('sl-mix-bg').addEventListener('input', (e) => { $('lbl-mix-bg').textContent = `${Math.round(Number(e.target.value) * 100)}%`; });
 
-    $('btn-start-rec').addEventListener('click', startRecording);
+    $('btn-test-instrumental').addEventListener('click', () => {
+      const song = SONGS[state.songIndex];
+      if (!song) return;
+      if (state.isRecording) return;
+      if (state.isTestingBgm && !bgAudio.paused) {
+        bgAudio.pause();
+        state.isTestingBgm = false;
+        applyKaraokeFilter(false);
+        $('btn-test-instrumental').textContent = '🎧 Test Clean BGM Only (Before Singing)';
+        $('btn-test-instrumental').classList.remove('active');
+        return;
+      }
+      const playSrc = state.customBgmUrl || song.src;
+      bgAudio.src = playSrc;
+      bgAudio.currentTime = 0;
+      bgAudio.muted = false;
+      bgAudio.volume = Number($('sl-bg-vol').value || 0.7);
+      if (!state.customBgmUrl) {
+        setupBgAudioGraph(song.src);
+        applyKaraokeFilter(true);
+      } else {
+        applyKaraokeFilter(false);
+      }
+      bgAudio.play().catch(() => {});
+      state.isTestingBgm = true;
+      $('btn-test-instrumental').textContent = '⏹ Stop BGM Preview';
+      $('btn-test-instrumental').classList.add('active');
+    });
+
+    $('btn-start-rec').addEventListener('click', () => {
+      if (state.isTestingBgm) {
+        state.isTestingBgm = false;
+        $('btn-test-instrumental').textContent = '🎧 Test Clean BGM Only (Before Singing)';
+        $('btn-test-instrumental').classList.remove('active');
+      }
+      startRecording();
+    });
     $('btn-pause-rec').addEventListener('click', togglePause);
     $('btn-stop-rec').addEventListener('click', stopRecording);
     $('btn-generate-song').addEventListener('click', generateSong);

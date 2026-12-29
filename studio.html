@@ -156,9 +156,10 @@
             <button id="btn-karaoke-reduce" class="chip-btn active" type="button" aria-pressed="true">Vocal Reduce: ON</button>
           </div>
           <div class="slider-row">
-            <label for="sl-vocal-cut">Vocal Cut Strength <span id="lbl-vocal-cut">85%</span></label>
-            <input id="sl-vocal-cut" type="range" min="0" max="100" step="5" value="85">
+            <label for="sl-vocal-cut">Vocal Cut Strength (100% = Zero Dry Voice) <span id="lbl-vocal-cut">100%</span></label>
+            <input id="sl-vocal-cut" type="range" min="0" max="100" step="5" value="100">
           </div>
+          <button id="btn-test-instrumental" class="chip-btn" type="button">🎧 Test Clean BGM Only (Before Singing)</button>
           <div class="slider-row">
             <label for="sl-bg-vol">BG Music Vol <span id="lbl-bg-vol">70%</span></label>
             <input id="sl-bg-vol" type="range" min="0" max="1" step="0.05" value="0.7">
@@ -252,7 +253,7 @@
     </main>
   </div>
 
-  <audio id="bg-audio" preload="auto"></audio>
+  <audio id="bg-audio" preload="auto" crossorigin="anonymous"></audio>
   <script src="js/songs.js"></script>
   <script src="js/sfx.js"></script>
   <script src="js/studio.js"></script>
