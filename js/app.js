@@ -445,6 +445,8 @@
     clearTimeout(stallWatchdog);
 
     ensureAudioContext(song.src);
+    audio.muted = false;
+    audio.volume = Number($('volume-slider').value || 0.9);
     audio.src = song.src;
     audio.playbackRate = Number($('speed-select').value || 1);
 
@@ -496,6 +498,8 @@
     }
     if (audio.paused) {
       ensureAudioContext(audio.src);
+      audio.muted = false;
+      audio.volume = Number($('volume-slider').value || 0.9);
       audio.play().catch((err) => {
         if (err && err.name !== 'AbortError') showToast('Tap a track to play');
       });
@@ -599,20 +603,19 @@
 
     if (state.searchQuery.trim()) {
       const q = state.searchQuery.trim().toLowerCase();
-      const wordStartsWith = (str) =>
-        str.toLowerCase().split(/\s+/).some((w) => w.startsWith(q));
+      const getRank = (s) => {
+        const title = s.title.toLowerCase();
+        if (title.startsWith(q)) return 0;
+        if (title.split(/\s+/).some((w) => w.startsWith(q))) return 1;
+        if (title.includes(q)) return 2;
+        if (s.movie.toLowerCase().includes(q) || s.singer.toLowerCase().includes(q)) return 3;
+        return 99;
+      };
       list = list
-        .filter(
-          (s) =>
-            s.title.toLowerCase().includes(q) ||
-            s.movie.toLowerCase().includes(q) ||
-            s.singer.toLowerCase().includes(q)
-        )
-        .sort((a, b) => {
-          const aStart = wordStartsWith(a.title) ? 0 : 1;
-          const bStart = wordStartsWith(b.title) ? 0 : 1;
-          return aStart - bStart;
-        });
+        .map((s) => ({ s, rank: getRank(s) }))
+        .filter((item) => item.rank < 99)
+        .sort((a, b) => a.rank - b.rank || a.s.title.localeCompare(b.s.title))
+        .map((item) => item.s);
     }
 
     return list;
@@ -1009,22 +1012,53 @@
     }, 1000);
   }
 
+  function formatSleepClock(totalSec) {
+    const m = Math.floor(totalSec / 60);
+    const s = Math.floor(totalSec % 60);
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }
+
   function setSleepTimer(minutes) {
-    clearTimeout(state.sleepTimer);
+    clearInterval(state.sleepTimer);
+    state.sleepTimer = null;
     state.sleepMinutes = minutes;
+
     document.querySelectorAll('[data-sleep]').forEach((b) => {
       b.classList.toggle('active', Number(b.dataset.sleep) === minutes);
     });
-    if (minutes <= 0) {
+
+    if (!Number.isFinite(minutes) || minutes <= 0) {
+      $('sleep-display').textContent = 'Off';
       $('sleep-status').textContent = 'Sleep timer: Off';
       return;
     }
-    $('sleep-status').textContent = `Sleep timer: ${minutes} min remaining`;
-    state.sleepTimer = setTimeout(() => {
-      audio.pause();
-      $('sleep-status').textContent = 'Sleep timer: Paused playback';
-      showToast('Sleep timer paused music');
-    }, minutes * 60 * 1000);
+
+    let remainingSec = Math.round(minutes * 60);
+    const renderSleep = () => {
+      $('sleep-display').textContent = formatSleepClock(remainingSec);
+      const minsLeft = Math.ceil(remainingSec / 60);
+      $('sleep-status').textContent =
+        remainingSec > 60
+          ? `${minsLeft} min remaining (auto-mutes & pauses at 00:00)`
+          : `${remainingSec}s remaining — fading out soon`;
+    };
+    renderSleep();
+
+    state.sleepTimer = setInterval(() => {
+      remainingSec -= 1;
+      if (remainingSec <= 0) {
+        clearInterval(state.sleepTimer);
+        state.sleepTimer = null;
+        // Mute and pause playback cleanly
+        audio.muted = true;
+        audio.pause();
+        $('sleep-display').textContent = '00:00';
+        $('sleep-status').textContent = 'Sleep timer ended — music muted & paused';
+        showToast('Sleep timer ended — music muted & paused');
+        return;
+      }
+      renderSleep();
+    }, 1000);
   }
 
   // =========================================================
@@ -1048,11 +1082,12 @@
     const missingSrc = SONGS.filter((s) => !s.src).length;
     if (missingSrc) issues.push(`${missingSrc} tracks missing src`);
 
+    const vStarts = SONGS.filter((s) => s.title.toLowerCase().startsWith('v')).length;
     const msg = issues.length
       ? `Issues: ${issues.join(', ')}`
-      : `OK · ${SONGS.length} tracks ready · Prewarm cache: ${prewarmCache.size}/5 · WebAudio: ${state.webAudioBypassed ? 'Fallback' : 'Active'}`;
+      : `OK · ${SONGS.length} tracks · V-start matches: ${vStarts} · Prewarm: ${prewarmCache.size}/5 · WebAudio: ${state.webAudioBypassed ? 'Fallback' : 'Active'}`;
     $('self-check-output').textContent = msg;
-    showToast('Self-Check Complete');
+    showToast('All Systems Checked');
   }
 
   // =========================================================
@@ -1348,6 +1383,14 @@
     document.querySelectorAll('[data-sleep]').forEach((btn) => {
       btn.addEventListener('click', () => setSleepTimer(Number(btn.dataset.sleep)));
     });
+    $('btn-sleep-custom').addEventListener('click', () => {
+      const val = Number($('sleep-custom-min').value);
+      if (!Number.isFinite(val) || val < 0.5) {
+        return showToast('Enter 0.5 or more minutes (e.g. 3.5)');
+      }
+      setSleepTimer(val);
+      showToast(`Sleep timer set for ${val} min`);
+    });
 
     // Queue & Stats
     $('btn-clear-queue').addEventListener('click', () => { state.queue = []; renderQueue(); });
@@ -1384,6 +1427,23 @@
     $('btn-shortcuts').addEventListener('click', () => $('shortcuts-dialog').showModal());
     $('btn-close-shortcuts').addEventListener('click', () => $('shortcuts-dialog').close());
     $('btn-new-playlist').addEventListener('click', () => $('playlist-dialog').showModal());
+    $('btn-add-current-to-pl').addEventListener('click', () => {
+      const song = SONGS[state.currentIndex];
+      if (!song) return showToast('Play a song first');
+      if (!state.playlists.length) {
+        const pl = { id: 'pl_' + Date.now(), name: 'My Favorites', trackIds: [song.id] };
+        state.playlists.push(pl);
+        state.activePlaylistId = pl.id;
+      } else {
+        const pl = state.playlists.find((p) => p.id === state.activePlaylistId) || state.playlists[0];
+        state.activePlaylistId = pl.id;
+        if (!pl.trackIds.includes(song.id)) pl.trackIds.push(song.id);
+      }
+      saveJSON(STORAGE_KEYS.playlists, state.playlists);
+      renderPlaylists();
+      renderTracklist();
+      showToast(`Added "${song.title}" to playlist`);
+    });
     $('btn-close-playlist-modal').addEventListener('click', () => $('playlist-dialog').close());
     $('playlist-form').addEventListener('submit', (e) => {
       e.preventDefault();

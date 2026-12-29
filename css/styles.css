@@ -589,6 +589,23 @@ button {
 .playlists-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
 .playlists-header h3 { margin: 0; font-size: 1rem; }
 .playlists-grid { display: flex; gap: 10px; flex-wrap: wrap; }
+.playlists-header-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
+.sleep-custom-row {
+  display: flex;
+  gap: 6px;
+  margin: 8px 0 6px;
+}
+
+.sleep-custom-row input {
+  flex: 1;
+  min-width: 0;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 8px;
+  font-size: 0.82rem;
+}
 
 .section-header {
   display: flex;

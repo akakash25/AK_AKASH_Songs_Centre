@@ -766,12 +766,19 @@
   function renderSongDropdown(filterText = '') {
     const sel = $('studio-song-select');
     const q = filterText.trim().toLowerCase();
-    const wordStarts = (str) => str.toLowerCase().split(/\s+/).some((w) => w.startsWith(q));
-    let matches = SONGS.map((s, idx) => ({ s, idx }));
+    const getRank = (s) => {
+      const title = s.title.toLowerCase();
+      if (title.startsWith(q)) return 0;
+      if (title.split(/\s+/).some((w) => w.startsWith(q))) return 1;
+      if (title.includes(q)) return 2;
+      if (s.movie.toLowerCase().includes(q) || s.singer.toLowerCase().includes(q)) return 3;
+      return 99;
+    };
+    let matches = SONGS.map((s, idx) => ({ s, idx, rank: q ? getRank(s) : 0 }));
     if (q) {
       matches = matches
-        .filter(({ s }) => s.title.toLowerCase().includes(q) || s.movie.toLowerCase().includes(q) || s.singer.toLowerCase().includes(q))
-        .sort((a, b) => (wordStarts(a.s.title) ? 0 : 1) - (wordStarts(b.s.title) ? 0 : 1));
+        .filter((m) => m.rank < 99)
+        .sort((a, b) => a.rank - b.rank || a.s.title.localeCompare(b.s.title));
     }
     if (!matches.length) {
       sel.innerHTML = '<option value="-1">No matching songs</option>';

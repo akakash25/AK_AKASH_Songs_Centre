@@ -127,7 +127,10 @@
       <section id="playlists-bar" class="playlists-bar glass-card hidden">
         <div class="playlists-header">
           <h3>Your Playlists</h3>
-          <button id="btn-new-playlist" class="btn-secondary btn-sm" type="button">+ New Playlist</button>
+          <div class="playlists-header-actions">
+            <button id="btn-add-current-to-pl" class="btn-primary btn-sm" type="button">＋ Add Playing</button>
+            <button id="btn-new-playlist" class="btn-secondary btn-sm" type="button">+ New Playlist</button>
+          </div>
         </div>
         <div id="playlists-grid" class="playlists-grid"></div>
       </section>
@@ -298,13 +301,22 @@
         </div>
 
         <div class="timer-card glass-card">
-          <div class="small-label">Sleep Timer</div>
+          <div class="small-label">Sleep Timer (Auto-Mute &amp; Pause)</div>
+          <div id="sleep-display" class="timer-display">Off</div>
           <div class="sleep-chips">
+            <button class="chip-btn" data-sleep="2" type="button">2m</button>
+            <button class="chip-btn" data-sleep="3" type="button">3m</button>
+            <button class="chip-btn" data-sleep="3.5" type="button">3.5m</button>
+            <button class="chip-btn" data-sleep="5" type="button">5m</button>
             <button class="chip-btn" data-sleep="15" type="button">15m</button>
             <button class="chip-btn" data-sleep="30" type="button">30m</button>
             <button class="chip-btn" data-sleep="45" type="button">45m</button>
             <button class="chip-btn" data-sleep="60" type="button">60m</button>
             <button class="chip-btn active" data-sleep="0" type="button">Off</button>
+          </div>
+          <div class="sleep-custom-row">
+            <input id="sleep-custom-min" type="number" min="0.5" max="180" step="0.5" placeholder="Custom min (e.g. 3.5)" aria-label="Custom sleep timer minutes">
+            <button id="btn-sleep-custom" class="btn-secondary btn-sm" type="button">Set</button>
           </div>
           <div id="sleep-status" class="muted-text small-text">Sleep timer: Off</div>
         </div>
