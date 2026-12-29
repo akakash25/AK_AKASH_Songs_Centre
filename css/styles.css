@@ -184,7 +184,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; border: none; background: none; }
 
 /* =========================================================
-   Tactile Button Ripple & Particle FX
+   Fiery Flare Shockwave & Ember Sparks FX
    ========================================================= */
 .fx-host { position: relative; overflow: hidden; }
 button:not(.lyric-line), .btn-primary, .btn-secondary, .btn-ghost, .btn-pill, .icon-btn, .chip-btn, .nav-item, .studio-tab, .ambient-toggle, .theme-dot, .track-main-btn {
@@ -192,56 +192,57 @@ button:not(.lyric-line), .btn-primary, .btn-secondary, .btn-ghost, .btn-pill, .i
   overflow: hidden;
 }
 
-.fx-ripple {
+.fx-flare {
   position: absolute;
   border-radius: 50%;
   transform: translate(-50%, -50%) scale(0);
   pointer-events: none;
-  animation: fxRipple 0.5s ease-out forwards;
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.55) 0%, var(--accent-soft) 60%, transparent 100%);
+  animation: fxFlare 0.44s ease-out forwards;
+  background: radial-gradient(circle, rgba(255, 247, 237, 0.8) 0%, rgba(251, 146, 60, 0.6) 42%, rgba(239, 68, 68, 0.25) 70%, transparent 100%);
 }
 
-.fx-ripple-heart {
-  background: radial-gradient(circle, rgba(244, 114, 182, 0.65) 0%, rgba(56, 189, 248, 0.35) 60%, transparent 100%);
+.fx-flare-blazing {
+  background: radial-gradient(circle, #ffffff 0%, #fde047 28%, rgba(249, 115, 22, 0.72) 55%, rgba(220, 38, 38, 0.35) 78%, transparent 100%);
 }
 
-.fx-ripple-spark {
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.72) 0%, var(--accent-glow) 58%, transparent 100%);
+.fx-flare-soft {
+  background: radial-gradient(circle, rgba(254, 215, 170, 0.4) 0%, rgba(249, 115, 22, 0.14) 65%, transparent 100%);
 }
 
-.fx-ripple-pulse {
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.62) 0%, var(--accent-glow) 55%, transparent 100%);
+@keyframes fxFlare {
+  to { transform: translate(-50%, -50%) scale(2.4); opacity: 0; }
 }
 
-.fx-ripple-soft {
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.28) 0%, transparent 70%);
-}
+.fx-strike { animation: fxStrike 0.22s cubic-bezier(0.22, 1, 0.36, 1); }
 
-@keyframes fxRipple {
-  to { transform: translate(-50%, -50%) scale(2.2); opacity: 0; }
-}
-
-.fx-pop { animation: fxPop 0.26s cubic-bezier(0.22, 1, 0.36, 1); }
-
-@keyframes fxPop {
+@keyframes fxStrike {
   0% { transform: scale(1); }
-  45% { transform: scale(0.95); }
-  100% { transform: scale(1); }
+  40% { transform: scale(0.94); filter: brightness(1.18); }
+  100% { transform: scale(1); filter: brightness(1); }
 }
 
-.fx-particle {
+.fx-ember {
   position: fixed;
   z-index: 4500;
+  border-radius: 50%;
   pointer-events: none;
-  font-size: 1rem;
-  font-weight: 800;
+  box-shadow: 0 0 8px #f97316, 0 0 14px #ef4444;
   transform: translate(-50%, -50%);
-  animation: fxFloat 0.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: fxEmber 0.52s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-@keyframes fxFloat {
-  from { opacity: 1; transform: translate(-50%, -50%) scale(0.8); }
-  to { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1.25); }
+@keyframes fxEmber {
+  from { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  to { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0.15); }
+}
+
+.sidebar-close-btn, .mobile-brand-bar, .mobile-credit-footer { display: none; }
+.mobile-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 8, 23, 0.65);
+  backdrop-filter: blur(4px);
+  z-index: 75;
 }
 
 /* Buffering ring shimmer */
@@ -614,8 +615,14 @@ button:not(.lyric-line), .btn-primary, .btn-secondary, .btn-ghost, .btn-pill, .i
   display: flex;
   gap: 8px;
   overflow-x: auto;
-  padding-bottom: 4px;
+  padding: 2px 12px 6px 2px;
   scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.category-chips .chip-btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 .category-chips::-webkit-scrollbar { display: none; }
@@ -1103,10 +1110,61 @@ kbd {
   .app-shell {
     grid-template-columns: 1fr;
     height: 100dvh;
-    padding: 10px 10px calc(134px + env(safe-area-inset-bottom));
+    padding: 8px 10px calc(136px + env(safe-area-inset-bottom));
   }
 
-  .sidebar, .player-bar { display: none; }
+  /* Full-feature slide-out sidebar drawer on mobile! */
+  .sidebar {
+    display: flex;
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: min(290px, 84vw);
+    border-radius: 0 20px 20px 0;
+    background: var(--surface-strong);
+    z-index: 90;
+    transform: translateX(-105%);
+    transition: transform 0.28s ease;
+    padding-bottom: calc(18px + env(safe-area-inset-bottom));
+  }
+
+  .sidebar.open { transform: translateX(0); }
+  .sidebar-close-btn { display: inline-grid; margin-left: auto; font-size: 1.4rem; }
+
+  .mobile-brand-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 2px 2px;
+  }
+  .mobile-brand-logo { width: 34px; height: 34px; border-radius: 10px; object-fit: cover; }
+  .mobile-brand-text { display: flex; flex-direction: column; min-width: 0; }
+  .mobile-brand-name { font-weight: 800; font-size: 0.96rem; line-height: 1.1; }
+  .mobile-brand-sub { font-size: 0.72rem; color: var(--accent); }
+  .mobile-menu-btn { margin-left: auto; padding: 7px 12px; font-size: 0.82rem; }
+
+  .mobile-credit-footer {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px;
+    border-radius: 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    margin-top: 6px;
+    text-align: center;
+  }
+  .mobile-theme-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .mobile-credit-text { margin: 0; font-size: 0.8rem; color: var(--text-muted); }
+
+  .player-bar { display: none; }
   .studio-panel { bottom: calc(136px + env(safe-area-inset-bottom)); }
 
   .mini-player {
@@ -1153,12 +1211,12 @@ kbd {
 
   .mobile-nav {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(5, 1fr);
     position: fixed;
     left: 0;
     right: 0;
     bottom: 0;
-    padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+    padding: 8px 6px calc(8px + env(safe-area-inset-bottom));
     z-index: 65;
     border-radius: 16px 16px 0 0;
   }

@@ -96,41 +96,64 @@ html, body {
 
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-/* Tactile button ripple & particle FX */
+/* Fiery Flare Shockwave & Ember Sparks */
 button:not(.lyric-line), a.back-btn, a.btn-download { position: relative; overflow: hidden; }
 .fx-host { position: relative; overflow: hidden; }
 
-.fx-ripple {
+.fx-flare {
   position: absolute;
   border-radius: 50%;
   transform: translate(-50%, -50%) scale(0);
   pointer-events: none;
-  animation: fxRipple 0.5s ease-out forwards;
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.55) 0%, var(--accent-soft) 60%, transparent 100%);
+  animation: fxFlare 0.44s ease-out forwards;
+  background: radial-gradient(circle, rgba(255, 247, 237, 0.8) 0%, rgba(251, 146, 60, 0.6) 42%, rgba(239, 68, 68, 0.25) 70%, transparent 100%);
 }
 
-.fx-ripple-spark { background: radial-gradient(circle, rgba(255, 255, 255, 0.72) 0%, var(--accent-glow) 58%, transparent 100%); }
-.fx-ripple-record { background: radial-gradient(circle, rgba(239, 68, 68, 0.75) 0%, rgba(236, 72, 153, 0.35) 58%, transparent 100%); }
-.fx-ripple-soft { background: radial-gradient(circle, rgba(255, 255, 255, 0.28) 0%, transparent 70%); }
+.fx-flare-blazing {
+  background: radial-gradient(circle, #ffffff 0%, #fde047 28%, rgba(249, 115, 22, 0.72) 55%, rgba(220, 38, 38, 0.35) 78%, transparent 100%);
+}
 
-@keyframes fxRipple { to { transform: translate(-50%, -50%) scale(2.2); opacity: 0; } }
-.fx-pop { animation: fxPop 0.26s cubic-bezier(0.22, 1, 0.36, 1); }
-@keyframes fxPop { 0% { transform: scale(1); } 45% { transform: scale(0.95); } 100% { transform: scale(1); } }
+.fx-flare-soft {
+  background: radial-gradient(circle, rgba(254, 215, 170, 0.4) 0%, rgba(249, 115, 22, 0.14) 65%, transparent 100%);
+}
 
-.fx-particle {
+@keyframes fxFlare {
+  to { transform: translate(-50%, -50%) scale(2.4); opacity: 0; }
+}
+
+.fx-strike { animation: fxStrike 0.22s cubic-bezier(0.22, 1, 0.36, 1); }
+@keyframes fxStrike {
+  0% { transform: scale(1); }
+  40% { transform: scale(0.94); filter: brightness(1.18); }
+  100% { transform: scale(1); filter: brightness(1); }
+}
+
+.fx-ember {
   position: fixed;
   z-index: 4500;
+  border-radius: 50%;
   pointer-events: none;
-  font-size: 1rem;
-  font-weight: 800;
+  box-shadow: 0 0 8px #f97316, 0 0 14px #ef4444;
   transform: translate(-50%, -50%);
-  animation: fxFloat 0.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: fxEmber 0.52s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-@keyframes fxFloat {
-  from { opacity: 1; transform: translate(-50%, -50%) scale(0.8); }
-  to { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1.25); }
+@keyframes fxEmber {
+  from { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  to { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0.15); }
 }
+
+.bgm-import-row { display: flex; gap: 6px; flex-wrap: wrap; }
+#vocal-mode-select {
+  width: 100%;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 0.82rem;
+}
+#vocal-mode-select option { background: var(--bg); color: var(--text); }
 
 .stage-bg { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 0; }
 .spot { position: absolute; width: 480px; height: 480px; border-radius: 50%; filter: blur(70px); animation: drift 14s infinite alternate ease-in-out; }
@@ -433,6 +456,17 @@ button:not(.lyric-line), a.back-btn, a.btn-download { position: relative; overfl
 @media (max-width: 960px) {
   .studio-main { grid-template-columns: 1fr; }
   .score-hud { grid-template-columns: repeat(3, 1fr); }
+}
+
+@media (max-width: 640px) {
+  .studio-page { padding: 10px; }
+  .studio-topbar { padding: 10px 12px; }
+  .topbar-right, .studio-search-box { width: 100%; }
+  #studio-song-search, #studio-song-select { width: 100%; max-width: none; }
+  .fx-grid { grid-template-columns: 1fr 1fr; }
+  .rec-buttons { flex-direction: column; }
+  .score-hud { padding: 8px 10px; }
+  .hud-val { font-size: 1rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {

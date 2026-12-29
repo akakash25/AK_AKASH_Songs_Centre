@@ -51,6 +51,7 @@
           <span class="brand-name">AK AKASH</span>
           <span class="brand-sub">Song Centre</span>
         </div>
+        <button id="btn-close-sidebar" class="icon-btn sidebar-close-btn" type="button" aria-label="Close Menu">×</button>
       </div>
 
       <nav class="sidebar-nav" aria-label="Library Views">
@@ -98,10 +99,19 @@
 
     <!-- Center Library -->
     <main id="main-content" class="main-content" tabindex="-1">
+      <div class="mobile-brand-bar">
+        <img src="assets/logo.png" alt="AK AKASH" class="mobile-brand-logo" width="32" height="32">
+        <div class="mobile-brand-text">
+          <span class="mobile-brand-name">AK AKASH</span>
+          <span class="mobile-brand-sub">Song Centre</span>
+        </div>
+        <button id="btn-mobile-menu" class="btn-pill mobile-menu-btn" type="button" aria-label="Open menu and themes" aria-expanded="false" aria-controls="sidebar">☰ Menu</button>
+      </div>
+
       <header class="top-bar">
         <div class="search-wrap">
           <span class="search-icon" aria-hidden="true">🔍</span>
-          <input id="search-input" type="search" placeholder="Search songs, movies, or singers (try V or VA)..." autocomplete="off" aria-label="Search songs">
+          <input id="search-input" type="search" placeholder="Search songs, movies..." autocomplete="off" aria-label="Search songs">
           <button id="btn-clear-search" class="icon-btn hidden" type="button" aria-label="Clear search">✕</button>
         </div>
         <div class="top-bar-actions">
@@ -160,6 +170,21 @@
         </div>
         <div id="track-list" class="track-list"></div>
       </section>
+
+      <footer class="mobile-credit-footer" aria-label="Quick themes and creator credit">
+        <div class="mobile-theme-row" role="group" aria-label="Quick Theme Switcher">
+          <span class="small-label">Theme</span>
+          <div class="theme-switcher">
+            <button class="theme-dot" data-theme-choice="azure" title="Midnight Azure" aria-label="Midnight Azure theme" type="button"></button>
+            <button class="theme-dot" data-theme-choice="blossom" title="Sakura Blossom" aria-label="Sakura Blossom theme" type="button"></button>
+            <button class="theme-dot" data-theme-choice="lavender" title="Lavender Dream" aria-label="Lavender Dream theme" type="button"></button>
+            <button class="theme-dot" data-theme-choice="sunset" title="Sunset Rose" aria-label="Sunset Rose theme" type="button"></button>
+            <button class="theme-dot" data-theme-choice="mint" title="Emerald Mint" aria-label="Emerald Mint theme" type="button"></button>
+            <button class="theme-dot" data-theme-choice="velvet" title="Golden Velvet" aria-label="Golden Velvet theme" type="button"></button>
+          </div>
+        </div>
+        <p class="mobile-credit-text">Created with peace by AK AKASH ❤️</p>
+      </footer>
     </main>
 
     <!-- Right Studio Panel -->
@@ -436,7 +461,11 @@
     <button class="mobile-nav-btn" data-mob-view="studio" type="button">
       <span aria-hidden="true">🎛️</span><span>Studio</span>
     </button>
+    <button class="mobile-nav-btn" data-mob-view="menu" type="button">
+      <span aria-hidden="true">☰</span><span>More</span>
+    </button>
   </nav>
+  <div id="mobile-backdrop" class="mobile-backdrop hidden" aria-hidden="true"></div>
 
   <!-- Full-Screen Now Playing / Zen Mode Dialog -->
   <dialog id="zen-dialog" class="zen-dialog" closedby="any" aria-label="Now Playing">

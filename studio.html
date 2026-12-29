@@ -38,7 +38,7 @@
           <button class="pill" data-stage-theme="gold" type="button" aria-pressed="false">Gold Stage</button>
           <button class="pill" data-stage-theme="warm" type="button" aria-pressed="false">Acoustic</button>
         </div>
-        <button id="btn-studio-sfx" class="pill active" type="button" aria-pressed="true" title="Toggle button click sounds">🔊 SFX: ON</button>
+        <button id="btn-studio-sfx" class="pill active" type="button" aria-pressed="true" title="Toggle fiery button sounds">🔥 SFX: ON</button>
         <div class="studio-search-box">
           <input id="studio-song-search" type="search" placeholder="Search song (e.g. V or VA)..." autocomplete="off" aria-label="Search studio songs">
           <select id="studio-song-select" aria-label="Select Song"></select>
@@ -120,13 +120,33 @@
       <!-- Right: Vocal FX, Latency, Mic & Export -->
       <aside class="controls-col glass" aria-label="Recording Controls and Mixer">
         <div class="panel-block">
-          <div class="small-label">Vocal FX Preset (Ace Pro)</div>
+          <div class="small-label">Recording &amp; Export Mode</div>
+          <label for="vocal-mode-select" class="sr-only">Recording mode</label>
+          <select id="vocal-mode-select" aria-label="Recording and export mode">
+            <option value="guide">Guide Singer (Hear Creator) → Clean BG Export</option>
+            <option value="karaoke" selected>Karaoke BG Only (Vocal Cut Live &amp; Export)</option>
+            <option value="solo">Pure Voice Export (0% Original Song in Output)</option>
+          </select>
+          <div class="bgm-import-row">
+            <button id="btn-import-bgm" class="chip-btn" type="button">📂 Import Pure Instrumental</button>
+            <button id="btn-clear-bgm" class="chip-btn hidden" type="button">✕ Use Song</button>
+            <input id="bgm-file-input" type="file" accept="audio/*" class="hidden" aria-label="Import instrumental track">
+          </div>
+          <div id="bgm-status" class="muted-text small-text">Tip: Import a karaoke MP3 for 100% zero creator voice, or use DSP Vocal Cut.</div>
+        </div>
+
+        <div class="panel-block">
+          <div class="small-label">Vocal FX Preset (Ace Pro · Zero-Echo Default)</div>
           <div id="fx-presets" class="fx-grid" role="group" aria-label="Vocal FX Presets">
-            <button class="fx-btn active" data-fx="studio" type="button" aria-pressed="true">🎙️ Studio</button>
-            <button class="fx-btn" data-fx="superstar" type="button" aria-pressed="false">🌟 Superstar</button>
+            <button class="fx-btn active" data-fx="studio" type="button" aria-pressed="true">🎙️ Studio Clean</button>
+            <button class="fx-btn" data-fx="superstar" type="button" aria-pressed="false">🌟 Bright Pop</button>
             <button class="fx-btn" data-fx="concert" type="button" aria-pressed="false">🏟️ Concert Hall</button>
             <button class="fx-btn" data-fx="indie" type="button" aria-pressed="false">🎸 Indie Warm</button>
             <button class="fx-btn" data-fx="raw" type="button" aria-pressed="false">🎚️ Dry / Raw</button>
+          </div>
+          <div class="slider-row">
+            <label for="sl-reverb">Echo / Reverb (0% = No Echo) <span id="lbl-reverb">0%</span></label>
+            <input id="sl-reverb" type="range" min="0" max="60" step="5" value="0">
           </div>
         </div>
 
@@ -218,7 +238,8 @@
             <button id="btn-reset-take" class="btn-secondary" type="button">↻ New Take</button>
           </div>
           <audio id="preview-player" controls class="hidden"></audio>
-          <a id="btn-download-song" class="btn-download hidden" download="own-voice-song.wav">⬇️ Download Song to Device</a>
+          <a id="btn-download-song" class="btn-download hidden" download="own-voice-song.wav">🎧 Download Mixed Song (WAV)</a>
+          <a id="btn-download-voice" class="btn-download hidden" download="pure-voice-only.wav">🎤 Download Pure Voice Only (0% Original)</a>
           <div class="muted-text small-text">Saved locally on your device only — never uploaded.</div>
         </div>
 

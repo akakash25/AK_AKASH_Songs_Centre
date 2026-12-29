@@ -30,6 +30,10 @@
 
   const state = {
     songIndex: 0,
+    recordMode: 'karaoke', // 'guide' | 'karaoke' | 'solo'
+    customBgmUrl: null,
+    customBgmBuffer: null,
+    reverbAmt: 0, // 0 = ZERO echo by default!
     fx: 'studio',
     karaokeReduce: true,
     vocalCutStrength: 0.85,
@@ -654,12 +658,19 @@
     $('btn-pause-rec').textContent = '⏸ Pause';
     $('btn-stop-rec').classList.remove('hidden');
 
-    bgAudio.src = song.src;
+    const enableLiveKaraoke = state.recordMode === 'karaoke' && !state.customBgmUrl;
+    const playSrc = state.customBgmUrl || song.src;
+    bgAudio.src = playSrc;
     bgAudio.preload = 'auto';
     bgAudio.playbackRate = Number($('sl-tempo').value || 1);
     bgAudio.muted = state.countdown;
     bgAudio.volume = Number($('sl-bg-vol').value || 0.7);
-    applyKaraokeFilter(state.karaokeReduce);
+    if (!state.customBgmUrl) {
+      setupBgAudioGraph(song.src);
+      applyKaraokeFilter(enableLiveKaraoke);
+    } else {
+      applyKaraokeFilter(false);
+    }
     bgAudio.play().catch(() => {});
 
     if (state.countdown) {
@@ -716,12 +727,13 @@
       state.micMonitorGain.connect(ctx.destination);
     }
 
-    // Delay background full-file decode by 4s so it never starves streaming start
+    const srcToFetch = state.customBgmUrl || song.src;
     clearTimeout(bgFetchTimer);
-    if (ctx && location.protocol !== 'file:') {
+    if (ctx && (state.customBgmUrl || location.protocol !== 'file:')) {
       bgFetchTimer = setTimeout(() => {
         if (!state.isRecording) return;
-        fetch(song.src)
+        if (state.customBgmBuffer) { state.bgBuffer = state.customBgmBuffer; return; }
+        fetch(srcToFetch)
           .then((r) => r.arrayBuffer())
           .then((arr) => ctx.decodeAudioData(arr))
           .then((dec) => { state.bgBuffer = dec; })
@@ -860,22 +872,83 @@
     renderTakes();
   }
 
-  function createVocalReducedBuffer(ctx, srcBuffer, cutStrength) {
-    const len = srcBuffer.length;
-    const chs = srcBuffer.numberOfChannels;
-    const out = ctx.createBuffer(2, len, srcBuffer.sampleRate);
+  // True Multi-Band Vocal Isolator in OfflineAudioContext (fixes unfiltered mono vocal leak!)
+  async function renderVocalRemovedInstrumental(srcBuffer, cutStrength) {
+    const chs = Math.max(2, srcBuffer.numberOfChannels);
+    const off = new OfflineAudioContext(chs, srcBuffer.length, srcBuffer.sampleRate);
+
+    // Pure side-channel (L - R) cancels 100% of dead-center dry lead vocals
+    const sideBuf = off.createBuffer(2, srcBuffer.length, srcBuffer.sampleRate);
     const lIn = srcBuffer.getChannelData(0);
-    const rIn = chs > 1 ? srcBuffer.getChannelData(1) : lIn;
-    const lOut = out.getChannelData(0);
-    const rOut = out.getChannelData(1);
-    const dry = 1 - cutStrength * 0.92;
-    for (let i = 0; i < len; i++) {
-      const side = (lIn[i] - rIn[i]) * cutStrength * 0.85;
-      const bass = (lIn[i] + rIn[i]) * cutStrength * 0.16;
-      lOut[i] = lIn[i] * dry + side + bass;
-      rOut[i] = rIn[i] * dry - side + bass;
+    const rIn = srcBuffer.numberOfChannels > 1 ? srcBuffer.getChannelData(1) : lIn;
+    const lOut = sideBuf.getChannelData(0);
+    const rOut = sideBuf.getChannelData(1);
+    const monoBuf = off.createBuffer(1, srcBuffer.length, srcBuffer.sampleRate);
+    const mOut = monoBuf.getChannelData(0);
+    for (let i = 0; i < srcBuffer.length; i++) {
+      const s = (lIn[i] - rIn[i]) * 0.92;
+      lOut[i] = s;
+      rOut[i] = -s;
+      mOut[i] = (lIn[i] + rIn[i]) * 0.5;
     }
-    return out;
+
+    // Dry blend (0 when cutStrength === 1.0)
+    if (cutStrength < 1) {
+      const drySrc = off.createBufferSource();
+      drySrc.buffer = srcBuffer;
+      const dryGain = off.createGain();
+      dryGain.gain.value = 1 - cutStrength;
+      drySrc.connect(dryGain);
+      dryGain.connect(off.destination);
+      drySrc.start(0);
+    }
+
+    // Side instrumental + vocal presence dip (2.2 kHz) to reduce stereo vocal reverb
+    const sideSrc = off.createBufferSource();
+    sideSrc.buffer = sideBuf;
+    const presenceDip = off.createBiquadFilter();
+    presenceDip.type = 'peaking';
+    presenceDip.frequency.value = 2200;
+    presenceDip.Q.value = 1.0;
+    presenceDip.gain.value = -5.5 * cutStrength;
+    const sideGain = off.createGain();
+    sideGain.gain.value = cutStrength;
+    sideSrc.connect(presenceDip);
+    presenceDip.connect(sideGain);
+    sideGain.connect(off.destination);
+    sideSrc.start(0);
+
+    // Cascaded 24dB/oct low-pass at 140 Hz keeps ONLY kick drum & bass (NO vocal midrange!)
+    const bassSrc = off.createBufferSource();
+    bassSrc.buffer = monoBuf;
+    const lp1 = off.createBiquadFilter();
+    lp1.type = 'lowpass';
+    lp1.frequency.value = 140;
+    const lp2 = off.createBiquadFilter();
+    lp2.type = 'lowpass';
+    lp2.frequency.value = 140;
+    const bassGain = off.createGain();
+    bassGain.gain.value = 0.85 * cutStrength;
+    bassSrc.connect(lp1);
+    lp1.connect(lp2);
+    lp2.connect(bassGain);
+    bassGain.connect(off.destination);
+    bassSrc.start(0);
+
+    // Air high-pass at 7.5 kHz preserves cymbals/hi-hats cleanly without vocal body
+    const airSrc = off.createBufferSource();
+    airSrc.buffer = monoBuf;
+    const hp = off.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 7500;
+    const airGain = off.createGain();
+    airGain.gain.value = 0.45 * cutStrength;
+    airSrc.connect(hp);
+    hp.connect(airGain);
+    airGain.connect(off.destination);
+    airSrc.start(0);
+
+    return off.startRendering();
   }
 
   function encodeWAV(audioBuffer) {
@@ -906,27 +979,67 @@
     if (!state.recordedBlob) return;
     const song = SONGS[state.songIndex] || { title: 'Song' };
     const safeTitle = song.title.replace(/[^a-z0-9-_ ]/gi, '').trim() || 'Song';
-    $('rec-status').textContent = `Mixing with ${state.fx} FX & ${state.latencyMs}ms bidirectional latency sync...`;
+    $('rec-status').textContent = 'Processing pure voice & clean vocal-isolated mix...';
 
     try {
       const ctx = ensureAudioCtx();
-      if (!state.bgBuffer && location.protocol !== 'file:') {
-        try {
-          const r = await fetch(song.src);
-          const arr = await r.arrayBuffer();
-          state.bgBuffer = await ctx.decodeAudioData(arr);
-        } catch {}
-      }
       const micArr = await state.recordedBlob.arrayBuffer();
       const micBuf = await ctx.decodeAudioData(micArr);
-      let outBlob;
 
-      if (state.bgBuffer) {
-        const reducedBg = state.karaokeReduce && state.vocalCutStrength > 0
-          ? createVocalReducedBuffer(ctx, state.bgBuffer, state.vocalCutStrength)
-          : state.bgBuffer;
+      // 1. Always render a 100% pure voice-only WAV (ZERO creator voice, ZERO echo unless reverb > 0%)
+      const pureOff = new OfflineAudioContext(2, micBuf.length, micBuf.sampleRate);
+      const pvSrc = pureOff.createBufferSource();
+      pvSrc.buffer = micBuf;
+      const pvGain = pureOff.createGain();
+      pvGain.gain.value = Number($('sl-mix-mic').value || 1.0);
+      pvSrc.connect(pvGain);
+      pvGain.connect(pureOff.destination);
+      if (state.reverbAmt > 0 && state.fx !== 'raw') {
+        const delay = pureOff.createDelay();
+        delay.delayTime.value = state.fx === 'concert' ? 0.14 : 0.085;
+        const fb = pureOff.createGain();
+        fb.gain.value = state.reverbAmt * 0.45;
+        pvGain.connect(delay);
+        delay.connect(fb);
+        fb.connect(pureOff.destination);
+      }
+      pvSrc.start(0);
+      const pureRendered = await pureOff.startRendering();
+      const pureBlob = encodeWAV(pureRendered);
+      const pureUrl = URL.createObjectURL(pureBlob);
 
-        // Proper bidirectional latency compensation!
+      const dlVoice = $('btn-download-voice');
+      dlVoice.href = pureUrl;
+      dlVoice.download = `${safeTitle} - AK AKASH Pure Voice Only.wav`;
+      dlVoice.classList.remove('hidden');
+
+      // 2. If Pure Voice mode is selected, preview & finish right here
+      if (state.recordMode === 'solo') {
+        const player = $('preview-player');
+        player.src = pureUrl;
+        player.classList.remove('hidden');
+        $('btn-download-song').classList.add('hidden');
+        $('rec-status').textContent = 'Done! 100% Pure Voice WAV ready (0% creator voice).';
+        return;
+      }
+
+      // 3. Load BG buffer (custom imported pure instrumental OR song with multi-band vocal isolation!)
+      let bgSourceBuf = state.customBgmBuffer;
+      if (!bgSourceBuf) {
+        if (!state.bgBuffer && location.protocol !== 'file:') {
+          try {
+            const r = await fetch(song.src);
+            const arr = await r.arrayBuffer();
+            state.bgBuffer = await ctx.decodeAudioData(arr);
+          } catch {}
+        }
+        if (state.bgBuffer) {
+          bgSourceBuf = await renderVocalRemovedInstrumental(state.bgBuffer, state.vocalCutStrength);
+        }
+      }
+
+      let outBlob = pureBlob;
+      if (bgSourceBuf) {
         const latSec = state.latencyMs / 1000;
         const micStart = latSec < 0 ? Math.abs(latSec) : 0;
         const bgOffset = latSec >= 0 ? latSec : 0;
@@ -940,29 +1053,28 @@
         micSrc.connect(micGain);
         micGain.connect(off.destination);
 
-        if (state.fx !== 'raw') {
+        // Zero echo by default! Only apply reverb/delay when user raises Echo / Reverb slider
+        if (state.reverbAmt > 0 && state.fx !== 'raw') {
           const delay = off.createDelay();
-          delay.delayTime.value = state.fx === 'concert' ? 0.14 : state.fx === 'superstar' ? 0.095 : 0.065;
+          delay.delayTime.value = state.fx === 'concert' ? 0.14 : 0.085;
           const fb = off.createGain();
-          fb.gain.value = state.fx === 'concert' ? 0.28 : state.fx === 'superstar' ? 0.2 : 0.12;
+          fb.gain.value = state.reverbAmt * 0.45;
           micGain.connect(delay);
           delay.connect(fb);
           fb.connect(off.destination);
         }
 
         const bgSrc = off.createBufferSource();
-        bgSrc.buffer = reducedBg;
+        bgSrc.buffer = bgSourceBuf;
         const bgGain = off.createGain();
         bgGain.gain.value = Number($('sl-mix-bg').value || 0.7);
         bgSrc.connect(bgGain);
         bgGain.connect(off.destination);
 
         micSrc.start(micStart);
-        bgSrc.start(0, Math.min(bgOffset, Math.max(0, reducedBg.duration - 0.1)));
+        bgSrc.start(0, Math.min(bgOffset, Math.max(0, bgSourceBuf.duration - 0.1)));
         const rendered = await off.startRendering();
         outBlob = encodeWAV(rendered);
-      } else {
-        outBlob = state.recordedBlob;
       }
 
       const url = URL.createObjectURL(outBlob);
@@ -972,19 +1084,21 @@
 
       const dl = $('btn-download-song');
       dl.href = url;
-      dl.download = `${safeTitle} - AK AKASH Ace Vocal.${outBlob.type.includes('wav') ? 'wav' : 'webm'}`;
+      dl.download = `${safeTitle} - AK AKASH Clean BG Mix.wav`;
       dl.classList.remove('hidden');
-      $('rec-status').textContent = 'Ready! Preview or download to your local device.';
+      $('rec-status').textContent = state.customBgmBuffer
+        ? 'Done! Mixed with your 100% pure instrumental track.'
+        : 'Done! Both Clean BG Mix & Pure Voice Only WAV are ready.';
     } catch {
       const url = URL.createObjectURL(state.recordedBlob);
       const player = $('preview-player');
       player.src = url;
       player.classList.remove('hidden');
-      const dl = $('btn-download-song');
-      dl.href = url;
-      dl.download = `${safeTitle} - AK AKASH Voice.webm`;
-      dl.classList.remove('hidden');
-      $('rec-status').textContent = 'Voice track ready to download.';
+      const dlVoice = $('btn-download-voice');
+      dlVoice.href = url;
+      dlVoice.download = `${safeTitle} - AK AKASH Voice.webm`;
+      dlVoice.classList.remove('hidden');
+      $('rec-status').textContent = 'Voice-only track ready to download.';
     }
   }
 
@@ -1104,7 +1218,7 @@
     // Sync SFX toggle
     const syncSfx = () => {
       const on = window.AK_SFX ? window.AK_SFX.isEnabled() : true;
-      $('btn-studio-sfx').textContent = `🔊 SFX: ${on ? 'ON' : 'OFF'}`;
+      $('btn-studio-sfx').textContent = `🔥 SFX: ${on ? 'ON' : 'OFF'}`;
       $('btn-studio-sfx').classList.toggle('active', on);
       $('btn-studio-sfx').setAttribute('aria-pressed', on ? 'true' : 'false');
     };
@@ -1135,7 +1249,47 @@
       const pct = Number(e.target.value);
       state.vocalCutStrength = pct / 100;
       $('lbl-vocal-cut').textContent = `${pct}%`;
-      if (state.isRecording) applyKaraokeFilter(state.karaokeReduce);
+      if (state.isRecording && state.recordMode === 'karaoke' && !state.customBgmUrl) {
+        applyKaraokeFilter(state.karaokeReduce);
+      }
+    });
+
+    $('vocal-mode-select').addEventListener('change', (e) => {
+      state.recordMode = e.target.value;
+      if (state.isRecording && !state.customBgmUrl) {
+        applyKaraokeFilter(state.recordMode === 'karaoke' && state.karaokeReduce);
+      }
+    });
+
+    $('sl-reverb').addEventListener('input', (e) => {
+      const pct = Number(e.target.value);
+      state.reverbAmt = pct / 100;
+      $('lbl-reverb').textContent = `${pct}%`;
+    });
+
+    $('btn-import-bgm').addEventListener('click', () => $('bgm-file-input').click());
+    $('bgm-file-input').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        const ctx = ensureAudioCtx();
+        const arr = await file.arrayBuffer();
+        state.customBgmBuffer = await ctx.decodeAudioData(arr);
+        if (state.customBgmUrl) URL.revokeObjectURL(state.customBgmUrl);
+        state.customBgmUrl = URL.createObjectURL(file);
+        $('btn-clear-bgm').classList.remove('hidden');
+        $('bgm-status').textContent = `Loaded pure instrumental: ${file.name} (0% creator voice!)`;
+      } catch {
+        $('bgm-status').textContent = 'Could not decode that audio file. Try MP3 or WAV.';
+      }
+    });
+    $('btn-clear-bgm').addEventListener('click', () => {
+      if (state.customBgmUrl) URL.revokeObjectURL(state.customBgmUrl);
+      state.customBgmUrl = null;
+      state.customBgmBuffer = null;
+      $('bgm-file-input').value = '';
+      $('btn-clear-bgm').classList.add('hidden');
+      $('bgm-status').textContent = 'Switched back to built-in song with DSP Vocal Cut.';
     });
 
     document.querySelectorAll('[data-stage-theme]').forEach((btn) => {
@@ -1247,6 +1401,7 @@
       $('result-panel').classList.add('hidden');
       $('preview-player').classList.add('hidden');
       $('btn-download-song').classList.add('hidden');
+      $('btn-download-voice').classList.add('hidden');
       $('studio-timer').textContent = '00:00';
       $('hud-score').textContent = '0';
       $('hud-pitch').textContent = '—';

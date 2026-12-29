@@ -1362,7 +1362,7 @@
       const on = window.AK_SFX ? window.AK_SFX.isEnabled() : true;
       const btn = $('btn-sfx-toggle');
       if (btn) {
-        btn.textContent = `🔊 Button Sounds: ${on ? 'ON' : 'OFF'}`;
+        btn.textContent = `🔥 Button Sounds: ${on ? 'ON' : 'OFF'}`;
         btn.setAttribute('aria-pressed', on ? 'true' : 'false');
       }
     };
@@ -1372,6 +1372,19 @@
       window.AK_SFX.setEnabled(!window.AK_SFX.isEnabled());
       syncSfxLabel();
       showToast(`Button Sounds: ${window.AK_SFX.isEnabled() ? 'ON' : 'OFF'}`);
+    });
+
+    // Mobile sidebar drawer helpers
+    const setMobileSidebar = (open) => {
+      $('sidebar').classList.toggle('open', open);
+      $('mobile-backdrop').classList.toggle('hidden', !open);
+      $('btn-mobile-menu')?.setAttribute('aria-expanded', open ? 'true' : 'false');
+    };
+    $('btn-mobile-menu')?.addEventListener('click', () => setMobileSidebar(true));
+    $('btn-close-sidebar')?.addEventListener('click', () => setMobileSidebar(false));
+    $('mobile-backdrop')?.addEventListener('click', () => {
+      setMobileSidebar(false);
+      $('studio-panel').classList.remove('open');
     });
 
     // Sidebar nav
@@ -1387,16 +1400,22 @@
         $('playlists-bar').classList.toggle('hidden', state.view !== 'playlists');
         const titles = { home: 'All Songs', search: 'Search Library', liked: 'Liked Songs', playlists: 'Playlists', recent: 'Recently Played' };
         $('view-title').textContent = titles[state.view] || 'All Songs';
+        setMobileSidebar(false);
         if (state.view === 'search') $('search-input').focus();
         renderPlaylists();
         renderTracklist();
       });
     });
 
-    // Mobile bottom nav
+    // Mobile bottom nav (5 tabs: Home, Search, Liked, Studio, More)
     document.querySelectorAll('.mobile-nav-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         const mv = btn.dataset.mobView;
+        if (mv === 'menu') {
+          setMobileSidebar(true);
+          return;
+        }
+        setMobileSidebar(false);
         document.querySelectorAll('.mobile-nav-btn').forEach((b) => {
           const active = b === btn;
           b.classList.toggle('active', active);
