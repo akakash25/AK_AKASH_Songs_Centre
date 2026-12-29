@@ -1,9 +1,9 @@
 /* =========================================================
-   AK AKASH · Smule-Style Own Voice Recording Studio
+   AK AKASH · Ace Own Voice Recording Studio
    ========================================================= */
 
 :root,
-[data-studio-theme="smule-neon"] {
+[data-studio-theme="ace-neon"] {
   --bg: #080b1a;
   --spot-1: rgba(56, 189, 248, 0.25);
   --spot-2: rgba(236, 72, 153, 0.22);
@@ -147,13 +147,30 @@ html, body {
 }
 .pill.active { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
 
+.studio-search-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+#studio-song-search {
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 8px 10px;
+  border-radius: 10px;
+  width: 190px;
+  font-size: 0.85rem;
+}
+
 #studio-song-select {
   background: rgba(0, 0, 0, 0.35);
   border: 1px solid var(--border);
   color: var(--text);
   padding: 8px 10px;
   border-radius: 10px;
-  max-width: 280px;
+  max-width: 260px;
 }
 
 /* Score HUD */

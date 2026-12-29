@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="en" data-studio-theme="smule-neon">
+<html lang="en" data-studio-theme="ace-neon">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#0b1024">
-  <title>AK AKASH · Own Voice Recording Studio</title>
+  <title>AK AKASH · Ace Vocal Studio</title>
   <link rel="icon" type="image/png" href="assets/logo.png">
   <link rel="stylesheet" href="css/studio.css">
 </head>
@@ -21,19 +21,22 @@
         <a href="index.html" class="back-btn" title="Back to Song Centre">← Library</a>
         <img src="assets/logo.png" alt="AK AKASH" class="topbar-logo">
         <div>
-          <div class="topbar-badge">SMULE-STYLE VOCAL STUDIO · AK AKASH</div>
-          <h1 id="studio-song-title" class="topbar-title">Own Voice Studio</h1>
+          <div class="topbar-badge">ACE VOCAL STUDIO · AK AKASH</div>
+          <h1 id="studio-song-title" class="topbar-title">Ace Own Voice Studio</h1>
         </div>
       </div>
 
       <div class="topbar-right">
         <div class="theme-pills" role="group" aria-label="Studio Stage Theme">
-          <button class="pill active" data-stage-theme="smule-neon" type="button">Smule Neon</button>
+          <button class="pill active" data-stage-theme="ace-neon" type="button">Ace Neon</button>
           <button class="pill" data-stage-theme="azure" type="button">Midnight Azure</button>
           <button class="pill" data-stage-theme="gold" type="button">Gold Stage</button>
           <button class="pill" data-stage-theme="warm" type="button">Acoustic</button>
         </div>
-        <select id="studio-song-select" aria-label="Select Song"></select>
+        <div class="studio-search-box">
+          <input id="studio-song-search" type="search" placeholder="Search song (e.g. VA)..." autocomplete="off" aria-label="Search studio songs">
+          <select id="studio-song-select" aria-label="Select Song"></select>
+        </div>
       </div>
     </header>
 
@@ -71,7 +74,7 @@
       <section class="stage-col glass">
         <div class="pitch-lane-wrap">
           <div class="lane-header">
-            <span class="small-label">Live Pitch &amp; Rhythm Lane</span>
+            <span class="small-label">Ace Pitch &amp; Lyric Guide Lane (High · Center · Low)</span>
             <span id="detected-note" class="note-badge">Note: —</span>
           </div>
           <canvas id="pitch-lane-canvas" width="760" height="150"></canvas>
@@ -106,7 +109,7 @@
       <!-- Right: Vocal FX, Latency, Mic & Export -->
       <aside class="controls-col glass">
         <div class="panel-block">
-          <div class="small-label">Vocal FX Preset (Smule Style)</div>
+          <div class="small-label">Vocal FX Preset (Ace Pro)</div>
           <div id="fx-presets" class="fx-grid">
             <button class="fx-btn active" data-fx="studio" type="button">🎙️ Studio</button>
             <button class="fx-btn" data-fx="superstar" type="button">🌟 Superstar</button>
@@ -151,7 +154,11 @@
         </div>
 
         <div class="panel-block">
-          <div class="small-label">Mic Input Level</div>
+          <div class="small-label">Mic Input Level &amp; Pro Boost</div>
+          <div class="slider-row">
+            <label>Mic Gain Boost <span id="lbl-mic-boost">150%</span></label>
+            <input id="sl-mic-boost" type="range" min="1.0" max="2.5" step="0.1" value="1.5">
+          </div>
           <canvas id="mic-meter-canvas" width="320" height="32"></canvas>
           <div class="rec-buttons">
             <button id="btn-start-rec" class="btn-record" type="button">🎤 Start Recording</button>

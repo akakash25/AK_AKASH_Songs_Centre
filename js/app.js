@@ -599,12 +599,20 @@
 
     if (state.searchQuery.trim()) {
       const q = state.searchQuery.trim().toLowerCase();
-      list = list.filter(
-        (s) =>
-          s.title.toLowerCase().includes(q) ||
-          s.movie.toLowerCase().includes(q) ||
-          s.singer.toLowerCase().includes(q)
-      );
+      const wordStartsWith = (str) =>
+        str.toLowerCase().split(/\s+/).some((w) => w.startsWith(q));
+      list = list
+        .filter(
+          (s) =>
+            s.title.toLowerCase().includes(q) ||
+            s.movie.toLowerCase().includes(q) ||
+            s.singer.toLowerCase().includes(q)
+        )
+        .sort((a, b) => {
+          const aStart = wordStartsWith(a.title) ? 0 : 1;
+          const bStart = wordStartsWith(b.title) ? 0 : 1;
+          return aStart - bStart;
+        });
     }
 
     return list;
@@ -1243,14 +1251,13 @@
     $('btn-zen-tanglish').addEventListener('click', toggleTanglish);
     $('btn-vocal-tanglish').addEventListener('click', toggleTanglish);
 
-    // Own Voice Studio (Opens dedicated Smule-style studio.html in a new tab/window)
+    // Own Voice Studio (Navigates reliably in installed PWA, browser, and Android APK)
     const openVocalStudio = () => {
       const idx = state.currentIndex >= 0 ? state.currentIndex : 0;
       const songId = SONGS[idx]?.id || 1;
       if (!audio.paused) audio.pause();
       const targetUrl = `studio.html?song=${encodeURIComponent(songId)}`;
-      const win = window.open(targetUrl, '_blank');
-      if (!win) location.href = targetUrl;
+      location.href = targetUrl;
     };
     $('btn-open-vocal-studio').addEventListener('click', openVocalStudio);
     $('btn-launch-vocal-modal').addEventListener('click', openVocalStudio);
@@ -1474,7 +1481,10 @@
 
   function registerServiceWorker() {
     if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
+      navigator.serviceWorker
+        .register('./sw.js')
+        .then((reg) => reg.update().catch(() => {}))
+        .catch(() => {});
     }
   }
 
