@@ -5,6 +5,13 @@
   const $ = (id) => document.getElementById(id);
   const bgAudio = $('bg-audio');
 
+  const STAGE_COLORS = {
+    'ace-neon': '#38bdf8',
+    azure: '#38bdf8',
+    gold: '#facc15',
+    warm: '#a78bfa'
+  };
+
   const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
   const TAMIL_VOWELS = {
     'அ': 'a', 'ஆ': 'aa', 'இ': 'i', 'ஈ': 'ee', 'உ': 'u', 'ஊ': 'oo',
@@ -25,6 +32,8 @@
     songIndex: 0,
     fx: 'studio',
     karaokeReduce: true,
+    vocalCutStrength: 0.85,
+    beatGuide: true,
     monitor: false,
     countdown: true,
     tanglish: true,
@@ -33,12 +42,14 @@
     isPaused: false,
     seconds: 0,
     timerId: null,
+    scoreTimerId: null,
     rafId: null,
     audioCtx: null,
     bgSource: null,
     karaokeNodes: null,
     micStream: null,
     micAnalyser: null,
+    micBoostNode: null,
     micMonitorGain: null,
     mediaRecorder: null,
     chunks: [],
@@ -47,6 +58,8 @@
     parsedLyrics: [],
     activeLyricIdx: -1,
     pitchHistory: [],
+    latestMidi: 0,
+    latestRms: 0,
     score: 0,
     streak: 0,
     maxStreak: 0,
@@ -55,8 +68,24 @@
     rhythmHits: 0,
     rhythmSamples: 0,
     lyricHits: 0,
-    lyricSamples: 0
+    lyricSamples: 0,
+    takes: [],
+    lastGrade: 'B',
+    lastMetrics: { lyricsPct: 0, rhythmPct: 0, pitchPct: 0 }
   };
+
+  let bgStallTimer = null;
+  let bgFetchTimer = null;
+  let lastBgProgress = 0;
+  let calloutTimer = null;
+
+  function escapeHTML(str) {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
 
   function tamilToTanglish(text) {
     if (!text || !/[\u0B80-\u0BFF]/.test(text)) return text;
@@ -95,7 +124,8 @@
 
   function isCrossOriginOrFile(src) {
     if (location.protocol === 'file:') return true;
-    try { return new URL(src, location.href).origin !== location.origin; } catch { return false; }
+    if (!src) return true;
+    try { return new URL(src, location.href).origin !== location.origin; } catch { return true; }
   }
 
   function setupBgAudioGraph(src) {
@@ -118,31 +148,41 @@
         state.karaokeNodes.forEach((n) => { try { n.disconnect(); } catch {} });
         state.karaokeNodes = null;
       }
-      if (!enable) {
+      if (!enable || state.vocalCutStrength <= 0) {
         state.bgSource.connect(ctx.destination);
         return;
       }
+
+      const cut = state.vocalCutStrength; // 0..1
+      const dryGain = ctx.createGain();
+      dryGain.gain.value = 1 - cut * 0.92;
+
       const splitter = ctx.createChannelSplitter(2);
       const invR = ctx.createGain();
       invR.gain.value = -1;
-      const sum = ctx.createGain();
-      sum.gain.value = 0.85;
+      const sideSum = ctx.createGain();
+      sideSum.gain.value = cut * 0.95;
+
       const bassLP = ctx.createBiquadFilter();
       bassLP.type = 'lowpass';
-      bassLP.frequency.value = 180;
+      bassLP.frequency.value = 190;
       const bassGain = ctx.createGain();
-      bassGain.gain.value = 0.55;
+      bassGain.gain.value = cut * 0.65;
+
+      state.bgSource.connect(dryGain);
+      dryGain.connect(ctx.destination);
 
       state.bgSource.connect(splitter);
-      splitter.connect(sum, 0);
+      splitter.connect(sideSum, 0);
       splitter.connect(invR, 1);
-      invR.connect(sum);
-      sum.connect(ctx.destination);
+      invR.connect(sideSum);
+      sideSum.connect(ctx.destination);
 
       state.bgSource.connect(bassLP);
       bassLP.connect(bassGain);
       bassGain.connect(ctx.destination);
-      state.karaokeNodes = [splitter, invR, sum, bassLP, bassGain];
+
+      state.karaokeNodes = [dryGain, splitter, invR, sideSum, bassLP, bassGain];
     } catch {
       try { state.bgSource.connect(ctx.destination); } catch {}
     }
@@ -181,28 +221,23 @@
     return { name, midi };
   }
 
-  let bgStallTimer = null;
-  let bgFetchTimer = null;
-
   function prewarmFirstChunk(src) {
     if (!src || location.protocol === 'file:' || typeof fetch !== 'function') return;
-    fetch(src, { headers: { Range: 'bytes=0-262143' } }).catch(() => {});
+    fetch(src, { headers: { Range: 'bytes=0-524287' } }).catch(() => {});
   }
 
   function assignLyricLevels(lines) {
-    // Assign High / Center / Low contour levels based on phrase energy & melodic cadence
     return lines.map((l, idx) => {
       const txt = l.text || '';
-      const hasExclaim = /[!?]/.test(txt);
-      const len = txt.length;
-      let level = 'center';
-      if (hasExclaim || idx % 4 === 1) level = 'high';
-      else if (len < 22 || idx % 4 === 3) level = 'low';
+      const energy =
+        (/[!?]/.test(txt) ? 2 : 0) +
+        (txt.length > 36 ? 1 : txt.length < 18 ? -1 : 0) +
+        ((idx % 4 === 1) ? 1 : (idx % 4 === 3) ? -1 : 0);
+      const level = energy >= 2 ? 'high' : energy <= -1 ? 'low' : 'center';
       return { ...l, level };
     });
   }
 
-  // Lyrics (LRCLIB + Teleprompter)
   function parseLRC(text) {
     const out = [];
     const rx = /\[(\d{2}):(\d{2}(?:\.\d+)?)\](.*)/;
@@ -234,8 +269,16 @@
       return;
     }
     list.innerHTML = state.parsedLyrics
-      .map((l, i) => `<div class="lyric-line ${i === state.activeLyricIdx ? 'active' : ''}" data-i="${i}">${displayLine(l)}</div>`)
+      .map((l, i) => `<button class="lyric-line ${i === state.activeLyricIdx ? 'active' : ''}" data-i="${i}" type="button">${escapeHTML(displayLine(l))}</button>`)
       .join('');
+    list.querySelectorAll('.lyric-line').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const item = state.parsedLyrics[Number(btn.dataset.i)];
+        if (item && item.time !== null && Number.isFinite(bgAudio.duration)) {
+          bgAudio.currentTime = item.time;
+        }
+      });
+    });
     updateTeleprompter();
   }
 
@@ -245,13 +288,16 @@
     $('lyric-prev').textContent = idx > 0 ? displayLine(state.parsedLyrics[idx - 1]) : '♪ ♪ ♪';
     $('lyric-curr').textContent = idx >= 0 ? displayLine(state.parsedLyrics[idx]) : displayLine(state.parsedLyrics[0]);
     $('lyric-next').textContent = idx + 1 < state.parsedLyrics.length ? displayLine(state.parsedLyrics[idx + 1]) : '— End —';
+    const targetLevel = idx >= 0 ? state.parsedLyrics[idx]?.level : null;
+    $('target-band-badge').textContent = targetLevel ? `Target: ${targetLevel.toUpperCase()}` : 'Target: —';
   }
 
   function syncLyricsAt(t) {
     if (!state.parsedLyrics.length) return;
+    const adjusted = t - (state.latencyMs / 1000);
     let active = -1;
     for (let i = 0; i < state.parsedLyrics.length; i++) {
-      if (state.parsedLyrics[i].time !== null && t >= state.parsedLyrics[i].time) active = i;
+      if (state.parsedLyrics[i].time !== null && adjusted >= state.parsedLyrics[i].time) active = i;
     }
     if (active !== state.activeLyricIdx) {
       state.activeLyricIdx = active;
@@ -281,7 +327,73 @@
     }
   }
 
-  // Live Pitch Lane & Scoring Loop
+  function showCallout(text) {
+    const el = $('hit-callout');
+    if (!el) return;
+    el.textContent = text;
+    el.classList.add('show');
+    clearTimeout(calloutTimer);
+    calloutTimer = setTimeout(() => el.classList.remove('show'), 450);
+  }
+
+  // Real-time 100ms Scoring Loop (accurate, not tied to 60fps!)
+  function runScoreTick() {
+    if (!state.isRecording || state.isPaused) return;
+    state.rhythmSamples += 1;
+    state.lyricSamples += 1;
+    const rms = state.latestRms;
+    const midi = state.latestMidi;
+    const activeLine = state.activeLyricIdx >= 0 ? state.parsedLyrics[state.activeLyricIdx] : null;
+
+    if (rms > 0.018) {
+      state.rhythmHits += 1;
+      if (activeLine || !state.parsedLyrics.length) state.lyricHits += 1;
+      state.pitchSamples += 1;
+
+      // Compare sung pitch band gently against High / Avg / Low target bar
+      let bandMatch = midi > 36 && midi < 88;
+      if (activeLine && bandMatch) {
+        if (activeLine.level === 'high') bandMatch = midi >= 56;
+        else if (activeLine.level === 'low') bandMatch = midi <= 64;
+        else bandMatch = midi >= 48 && midi <= 70;
+      }
+
+      if (bandMatch) {
+        state.pitchHits += 1;
+        state.streak += 1;
+        state.maxStreak = Math.max(state.maxStreak, state.streak);
+        state.score = Math.min(10000, state.score + 18);
+        if (state.streak % 15 === 0) showCallout('PERFECT! 🔥');
+        else if (state.streak % 8 === 0) showCallout('GREAT! ✨');
+      } else if (midi > 36) {
+        state.score = Math.min(10000, state.score + 6);
+        state.streak = Math.max(0, state.streak - 1);
+      }
+    } else {
+      state.streak = 0;
+    }
+
+    const pitchPct = state.pitchSamples ? Math.round((state.pitchHits / state.pitchSamples) * 100) : 0;
+    const rhythmPct = state.rhythmSamples ? Math.min(100, Math.round((state.rhythmHits / state.rhythmSamples) * 130)) : 0;
+    $('hud-score').textContent = String(state.score);
+    $('hud-pitch').textContent = `${pitchPct}%`;
+    $('hud-rhythm').textContent = `${rhythmPct}%`;
+    $('hud-streak').textContent = `${state.streak}x`;
+  }
+
+  function resizeHiDPI(canvas) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return { w: canvas.width, h: canvas.height };
+    const tw = Math.round(rect.width * dpr);
+    const th = Math.round(rect.height * dpr);
+    if (canvas.width !== tw || canvas.height !== th) {
+      canvas.width = tw;
+      canvas.height = th;
+    }
+    return { w: canvas.width, h: canvas.height };
+  }
+
   function startVisualLoop() {
     const lane = $('pitch-lane-canvas');
     const lCtx = lane.getContext('2d');
@@ -296,7 +408,7 @@
 
       let midi = 0;
       let rms = 0;
-      if (state.micAnalyser) {
+      if (state.micAnalyser && state.audioCtx) {
         state.micAnalyser.getFloatTimeDomainData(timeData);
         const det = detectPitch(timeData, state.audioCtx.sampleRate);
         rms = det.rms;
@@ -304,64 +416,44 @@
         midi = note.midi;
         $('detected-note').textContent = `Note: ${note.name}`;
       }
+      state.latestMidi = midi;
+      state.latestRms = rms;
 
-      // Mic meter
-      mCtx.clearRect(0, 0, meter.width, meter.height);
-      mCtx.fillStyle = accent;
-      mCtx.fillRect(0, 5, Math.min(meter.width, Math.max(6, rms * meter.width * 4.5)), meter.height - 10);
+      // HiDPI Mic Meter
+      const mm = resizeHiDPI(meter);
+      mCtx.clearRect(0, 0, mm.w, mm.h);
+      const grad = mCtx.createLinearGradient(0, 0, mm.w, 0);
+      grad.addColorStop(0, accent);
+      grad.addColorStop(1, accent2);
+      mCtx.fillStyle = grad;
+      mCtx.fillRect(0, mm.h * 0.16, Math.min(mm.w, Math.max(6, rms * mm.w * 4.5)), mm.h * 0.68);
 
-      // Update Ace live scoring while recording
-      if (state.isRecording && !state.isPaused) {
-        state.rhythmSamples += 1;
-        state.lyricSamples += 1;
-        if (rms > 0.018) {
-          state.rhythmHits += 1;
-          if (state.activeLyricIdx >= 0 || !state.parsedLyrics.length) state.lyricHits += 1;
-          state.pitchSamples += 1;
-          if (midi > 36 && midi < 88) {
-            state.pitchHits += 1;
-            state.streak += 1;
-            state.maxStreak = Math.max(state.maxStreak, state.streak);
-            state.score = Math.min(10000, state.score + 8);
-          }
-        } else {
-          state.streak = 0;
-        }
-        const pitchPct = state.pitchSamples ? Math.round((state.pitchHits / state.pitchSamples) * 100) : 0;
-        const rhythmPct = state.rhythmSamples ? Math.min(100, Math.round((state.rhythmHits / state.rhythmSamples) * 135)) : 0;
-        $('hud-score').textContent = String(state.score);
-        $('hud-pitch').textContent = `${pitchPct}%`;
-        $('hud-rhythm').textContent = `${rhythmPct}%`;
-        $('hud-streak').textContent = `${state.streak}x`;
-      }
+      // HiDPI Pitch & Lyric Guide Lane
+      const ln = resizeHiDPI(lane);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      lCtx.clearRect(0, 0, ln.w, ln.h);
 
-      // Scroll pitch lane
-      state.pitchHistory.push(midi > 0 ? Math.max(40, Math.min(84, midi)) : 0);
-      if (state.pitchHistory.length > 140) state.pitchHistory.shift();
-
-      lCtx.clearRect(0, 0, lane.width, lane.height);
-      // Grid lines
-      lCtx.strokeStyle = 'rgba(255,255,255,0.07)';
-      for (let y = 25; y < lane.height; y += 25) {
+      lCtx.strokeStyle = 'rgba(255,255,255,0.08)';
+      lCtx.lineWidth = 1;
+      for (const ratio of [0.22, 0.5, 0.78]) {
+        const y = ln.h * ratio;
         lCtx.beginPath();
         lCtx.moveTo(0, y);
-        lCtx.lineTo(lane.width, y);
+        lCtx.lineTo(ln.w, y);
         lCtx.stroke();
       }
 
-      // Standard Ace vertical hit-line at 28% (bars scroll right -> hit line -> past left)
-      const headX = lane.width * 0.28;
+      const headX = ln.w * 0.28;
       const curTime = (bgAudio.currentTime || 0) - (state.latencyMs / 1000);
-      const pxPerSec = 95;
+      const pxPerSec = 95 * dpr;
 
-      // Draw High / Center / Low band labels
-      lCtx.font = '600 10px Segoe UI, sans-serif';
-      lCtx.fillStyle = 'rgba(255,255,255,0.35)';
-      lCtx.fillText('HIGH', 8, lane.height * 0.22);
-      lCtx.fillText('AVG', 8, lane.height * 0.53);
-      lCtx.fillText('LOW', 8, lane.height * 0.84);
+      lCtx.font = `700 ${Math.round(10 * dpr)}px Segoe UI, sans-serif`;
+      lCtx.fillStyle = 'rgba(255,255,255,0.4)';
+      lCtx.fillText('HIGH', 8 * dpr, ln.h * 0.22 + 3 * dpr);
+      lCtx.fillText('AVG', 8 * dpr, ln.h * 0.5 + 3 * dpr);
+      lCtx.fillText('LOW', 8 * dpr, ln.h * 0.78 + 3 * dpr);
 
-      // Draw scrolling lyric target bars aligned to hitX
+      // Scrolling lyric target bars
       if (state.parsedLyrics.length) {
         for (let i = 0; i < state.parsedLyrics.length; i++) {
           const item = state.parsedLyrics[i];
@@ -369,63 +461,72 @@
           const nextTime = state.parsedLyrics[i + 1]?.time ?? (item.time + 3.5);
           const dur = Math.min(4.5, Math.max(1.6, nextTime - item.time));
           const xStart = headX + (item.time - curTime) * pxPerSec;
-          const barW = dur * pxPerSec - 6;
-          if (xStart + barW < 0 || xStart > lane.width) continue;
+          const barW = Math.max(46 * dpr, dur * pxPerSec - 6 * dpr);
+          if (xStart + barW < 0 || xStart > ln.w) continue;
 
-          const y = item.level === 'high'
-            ? lane.height * 0.22
-            : item.level === 'low'
-              ? lane.height * 0.78
-              : lane.height * 0.5;
+          const y = item.level === 'high' ? ln.h * 0.22 : item.level === 'low' ? ln.h * 0.78 : ln.h * 0.5;
           const isHitting = curTime >= item.time && curTime <= item.time + dur;
+          const barH = 22 * dpr;
 
-          lCtx.fillStyle = isHitting ? accent2 : 'rgba(56, 189, 248, 0.32)';
+          lCtx.fillStyle = isHitting ? accent2 : 'rgba(56, 189, 248, 0.28)';
           lCtx.strokeStyle = isHitting ? '#ffffff' : accent;
-          lCtx.lineWidth = isHitting ? 2 : 1;
+          lCtx.lineWidth = (isHitting ? 2 : 1) * dpr;
           lCtx.beginPath();
-          lCtx.roundRect(xStart, y - 11, Math.max(40, barW), 22, 8);
+          if (lCtx.roundRect) lCtx.roundRect(xStart, y - barH / 2, barW, barH, 8 * dpr);
+          else lCtx.rect(xStart, y - barH / 2, barW, barH);
           lCtx.fill();
           lCtx.stroke();
 
           lCtx.fillStyle = '#ffffff';
-          lCtx.font = '700 11px Segoe UI, sans-serif';
-          const label = displayLine(item).slice(0, 22);
-          lCtx.fillText(label, xStart + 8, y + 4, Math.max(24, barW - 14));
+          lCtx.font = `700 ${Math.round(11 * dpr)}px Segoe UI, sans-serif`;
+          lCtx.fillText(displayLine(item).slice(0, 24), xStart + 8 * dpr, y + 4 * dpr, Math.max(24 * dpr, barW - 16 * dpr));
         }
+      }
+
+      // Beat guide pulse on the vertical hit-line
+      const beatPulse = state.beatGuide && state.isRecording && !state.isPaused
+        ? Math.pow(Math.abs(Math.sin((bgAudio.currentTime || 0) * Math.PI * 2)), 4)
+        : 0;
+
+      if (beatPulse > 0.2) {
+        lCtx.strokeStyle = `rgba(255, 255, 255, ${beatPulse * 0.45})`;
+        lCtx.lineWidth = (4 + beatPulse * 6) * dpr;
+        lCtx.beginPath();
+        lCtx.moveTo(headX, 0);
+        lCtx.lineTo(headX, ln.h);
+        lCtx.stroke();
       }
 
       // Vertical hit-line
       lCtx.strokeStyle = accent2;
-      lCtx.lineWidth = 3;
+      lCtx.lineWidth = 3 * dpr;
       lCtx.beginPath();
       lCtx.moveTo(headX, 0);
-      lCtx.lineTo(headX, lane.height);
+      lCtx.lineTo(headX, ln.h);
       lCtx.stroke();
 
-      // Scrolling live mic pitch ribbon up to hitX
+      // Scrolling live mic pitch ribbon
+      state.pitchHistory.push(midi > 0 ? Math.max(40, Math.min(84, midi)) : 0);
+      if (state.pitchHistory.length > 90) state.pitchHistory.shift();
+
       const stepX = headX / 90;
-      lCtx.lineWidth = 4;
+      lCtx.lineWidth = 3.5 * dpr;
       lCtx.strokeStyle = accent;
       lCtx.beginPath();
       let started = false;
-      const tail = state.pitchHistory.slice(-90);
-      tail.forEach((m, idx) => {
-        if (m === 0) {
-          started = false;
-          return;
-        }
+      state.pitchHistory.forEach((m, idx) => {
+        if (m === 0) { started = false; return; }
         const x = idx * stepX;
-        const y = lane.height - ((m - 38) / 48) * (lane.height - 20) - 10;
+        const y = ln.h - ((m - 38) / 48) * (ln.h - 20 * dpr) - 10 * dpr;
         if (!started) { lCtx.moveTo(x, y); started = true; }
         else lCtx.lineTo(x, y);
       });
       lCtx.stroke();
 
-      // Live voice dot on the vertical hit-line
       if (midi > 0) {
-        const dotY = lane.height - ((Math.max(40, Math.min(84, midi)) - 38) / 48) * (lane.height - 20) - 10;
+        const dotY = ln.h - ((Math.max(40, Math.min(84, midi)) - 38) / 48) * (ln.h - 20 * dpr) - 10 * dpr;
         lCtx.beginPath();
-        lCtx.arc(headX, dotY, 6, 0, Math.PI * 2);
+        lCtx.arc(headX, dotY, 6 * dpr, 0, Math.PI * 2);
         lCtx.fillStyle = '#ffffff';
         lCtx.fill();
       }
@@ -473,6 +574,7 @@
       return;
     }
 
+    if (window.AK_SFX) window.AK_SFX.setMutedForRecording(true);
     const ctx = ensureAudioCtx();
     setupBgAudioGraph(song.src);
     state.chunks = [];
@@ -489,15 +591,16 @@
     state.lyricHits = 0;
     state.lyricSamples = 0;
     state.isPaused = false;
+    lastBgProgress = Date.now();
 
     $('result-panel').classList.add('hidden');
     $('btn-start-rec').classList.add('hidden');
     $('btn-pause-rec').classList.remove('hidden');
+    $('btn-pause-rec').textContent = '⏸ Pause';
     $('btn-stop-rec').classList.remove('hidden');
 
-    // Start buffering BG audio right away (muted during countdown) so it starts at 0:00 with ZERO delay!
     bgAudio.src = song.src;
-    bgAudio.currentTime = 0;
+    bgAudio.preload = 'auto';
     bgAudio.playbackRate = Number($('sl-tempo').value || 1);
     bgAudio.muted = state.countdown;
     bgAudio.volume = Number($('sl-bg-vol').value || 0.7);
@@ -507,20 +610,21 @@
     if (state.countdown) {
       $('rec-status').textContent = 'Buffering & counting down...';
       await runCountdown();
-      bgAudio.currentTime = 0;
+      try {
+        if (bgAudio.readyState >= 1) bgAudio.currentTime = 0;
+      } catch {}
       bgAudio.muted = false;
     }
 
-    // 2.5s Stall Watchdog on BG audio so it never waits 2 minutes
     clearTimeout(bgStallTimer);
     bgStallTimer = setTimeout(() => {
-      if (state.isRecording && bgAudio.readyState < 3) {
+      const noProgress = Date.now() - lastBgProgress >= 4800;
+      if (state.isRecording && bgAudio.readyState < 2 && bgAudio.networkState !== 2 && noProgress) {
         bgAudio.src = song.src;
-        bgAudio.currentTime = 0;
         bgAudio.muted = false;
         bgAudio.play().catch(() => {});
       }
-    }, 2500);
+    }, 5000);
 
     let recordStream = state.micStream;
     if (ctx) {
@@ -552,12 +656,12 @@
       recordStream = dest.stream;
 
       state.micMonitorGain = ctx.createGain();
-      state.micMonitorGain.gain.value = state.monitor ? 0.65 : 0;
+      state.micMonitorGain.gain.value = state.monitor ? 0.6 : 0;
       comp.connect(state.micMonitorGain);
       state.micMonitorGain.connect(ctx.destination);
     }
 
-    // Delay background full-file decode by 3s so it NEVER starves initial BG music streaming!
+    // Delay background full-file decode by 4s so it never starves streaming start
     clearTimeout(bgFetchTimer);
     if (ctx && location.protocol !== 'file:') {
       bgFetchTimer = setTimeout(() => {
@@ -565,9 +669,9 @@
         fetch(song.src)
           .then((r) => r.arrayBuffer())
           .then((arr) => ctx.decodeAudioData(arr))
-          .then((dec) => { state.bgBuffer = createVocalReducedBuffer(ctx, dec); })
+          .then((dec) => { state.bgBuffer = dec; })
           .catch(() => {});
-      }, 3000);
+      }, 4000);
     }
 
     const mime = getSupportedMime();
@@ -586,6 +690,8 @@
         $('studio-timer').textContent = formatTime(state.seconds);
       }
     }, 1000);
+    clearInterval(state.scoreTimerId);
+    state.scoreTimerId = setInterval(runScoreTick, 100);
   }
 
   function togglePause() {
@@ -609,8 +715,10 @@
     state.isRecording = false;
     state.isPaused = false;
     clearInterval(state.timerId);
+    clearInterval(state.scoreTimerId);
     clearTimeout(bgStallTimer);
     clearTimeout(bgFetchTimer);
+    if (window.AK_SFX) window.AK_SFX.setMutedForRecording(false);
     applyKaraokeFilter(false);
     bgAudio.pause();
     if (state.mediaRecorder && state.mediaRecorder.state !== 'inactive') {
@@ -626,14 +734,54 @@
     $('btn-stop-rec').classList.add('hidden');
   }
 
+  function renderTakes() {
+    const panel = $('takes-panel');
+    const list = $('takes-list');
+    if (!state.takes.length) {
+      panel.classList.add('hidden');
+      return;
+    }
+    panel.classList.remove('hidden');
+    list.innerHTML = state.takes
+      .map(
+        (tk, i) => `
+          <div class="take-item">
+            <span><strong>Take ${tk.num}</strong> · ${escapeHTML(tk.grade)} · ${tk.score} pts</span>
+            <button class="chip-btn btn-use-take" data-ti="${i}" type="button">Load</button>
+          </div>
+        `
+      )
+      .join('');
+    list.querySelectorAll('.btn-use-take').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tk = state.takes[Number(btn.dataset.ti)];
+        if (!tk) return;
+        state.recordedBlob = tk.blob;
+        state.score = tk.score;
+        state.lastGrade = tk.grade;
+        state.lastMetrics = tk.metrics;
+        $('final-score-text').textContent = `${tk.score} pts`;
+        $('final-grade').textContent = tk.grade;
+        $('sc-lyrics').textContent = `${tk.metrics.lyricsPct}%`;
+        $('sc-rhythm').textContent = `${tk.metrics.rhythmPct}%`;
+        $('sc-pitch').textContent = `${tk.metrics.pitchPct}%`;
+        $('preview-player').src = tk.url;
+        $('preview-player').classList.remove('hidden');
+        $('result-panel').classList.remove('hidden');
+      });
+    });
+  }
+
   function showPerformanceScoreCard() {
     state.recordedBlob = new Blob(state.chunks, { type: state.mediaRecorder?.mimeType || 'audio/webm' });
     const pitchPct = state.pitchSamples ? Math.round((state.pitchHits / state.pitchSamples) * 100) : 78;
-    const rhythmPct = state.rhythmSamples ? Math.min(100, Math.round((state.rhythmHits / state.rhythmSamples) * 135)) : 80;
-    const lyricsPct = state.lyricSamples ? Math.min(100, Math.round((state.lyricHits / state.lyricSamples) * 135)) : 82;
+    const rhythmPct = state.rhythmSamples ? Math.min(100, Math.round((state.rhythmHits / state.rhythmSamples) * 130)) : 80;
+    const lyricsPct = state.lyricSamples ? Math.min(100, Math.round((state.lyricHits / state.lyricSamples) * 130)) : 82;
     const avg = Math.round((pitchPct + rhythmPct + lyricsPct) / 3);
     const grade = avg >= 92 ? 'S+' : avg >= 85 ? 'S' : avg >= 75 ? 'A+' : avg >= 65 ? 'A' : 'B';
 
+    state.lastGrade = grade;
+    state.lastMetrics = { lyricsPct, rhythmPct, pitchPct };
     $('final-score-text').textContent = `${state.score} pts`;
     $('final-grade').textContent = grade;
     $('sc-lyrics').textContent = `${lyricsPct}%`;
@@ -641,10 +789,23 @@
     $('sc-pitch').textContent = `${pitchPct}%`;
     $('sc-latency').textContent = `${state.latencyMs} ms`;
     $('result-panel').classList.remove('hidden');
-    $('rec-status').textContent = 'Finished! Generate your Own Voice Song below.';
+    $('rec-status').textContent = 'Finished! Generate your Own Voice Song or save your Score Card.';
+
+    // Save into Session Take History (max 5 takes, local memory only)
+    const takeUrl = URL.createObjectURL(state.recordedBlob);
+    state.takes.unshift({
+      num: (state.takes[0]?.num || 0) + 1,
+      score: state.score,
+      grade,
+      metrics: { lyricsPct, rhythmPct, pitchPct },
+      blob: state.recordedBlob,
+      url: takeUrl
+    });
+    if (state.takes.length > 5) state.takes.pop();
+    renderTakes();
   }
 
-  function createVocalReducedBuffer(ctx, srcBuffer) {
+  function createVocalReducedBuffer(ctx, srcBuffer, cutStrength) {
     const len = srcBuffer.length;
     const chs = srcBuffer.numberOfChannels;
     const out = ctx.createBuffer(2, len, srcBuffer.sampleRate);
@@ -652,11 +813,12 @@
     const rIn = chs > 1 ? srcBuffer.getChannelData(1) : lIn;
     const lOut = out.getChannelData(0);
     const rOut = out.getChannelData(1);
+    const dry = 1 - cutStrength * 0.92;
     for (let i = 0; i < len; i++) {
-      const side = (lIn[i] - rIn[i]) * 0.85;
-      const bass = (lIn[i] + rIn[i]) * 0.14;
-      lOut[i] = side + bass;
-      rOut[i] = -side + bass;
+      const side = (lIn[i] - rIn[i]) * cutStrength * 0.85;
+      const bass = (lIn[i] + rIn[i]) * cutStrength * 0.16;
+      lOut[i] = lIn[i] * dry + side + bass;
+      rOut[i] = rIn[i] * dry - side + bass;
     }
     return out;
   }
@@ -689,7 +851,7 @@
     if (!state.recordedBlob) return;
     const song = SONGS[state.songIndex] || { title: 'Song' };
     const safeTitle = song.title.replace(/[^a-z0-9-_ ]/gi, '').trim() || 'Song';
-    $('rec-status').textContent = `Mixing with ${state.fx} FX & ${state.latencyMs}ms latency sync...`;
+    $('rec-status').textContent = `Mixing with ${state.fx} FX & ${state.latencyMs}ms bidirectional latency sync...`;
 
     try {
       const ctx = ensureAudioCtx();
@@ -697,8 +859,7 @@
         try {
           const r = await fetch(song.src);
           const arr = await r.arrayBuffer();
-          const dec = await ctx.decodeAudioData(arr);
-          state.bgBuffer = createVocalReducedBuffer(ctx, dec);
+          state.bgBuffer = await ctx.decodeAudioData(arr);
         } catch {}
       }
       const micArr = await state.recordedBlob.arrayBuffer();
@@ -706,11 +867,21 @@
       let outBlob;
 
       if (state.bgBuffer) {
-        const off = new OfflineAudioContext(2, micBuf.length, micBuf.sampleRate);
+        const reducedBg = state.karaokeReduce && state.vocalCutStrength > 0
+          ? createVocalReducedBuffer(ctx, state.bgBuffer, state.vocalCutStrength)
+          : state.bgBuffer;
+
+        // Proper bidirectional latency compensation!
+        const latSec = state.latencyMs / 1000;
+        const micStart = latSec < 0 ? Math.abs(latSec) : 0;
+        const bgOffset = latSec >= 0 ? latSec : 0;
+        const totalLen = Math.ceil(micBuf.length + micStart * micBuf.sampleRate);
+
+        const off = new OfflineAudioContext(2, totalLen, micBuf.sampleRate);
         const micSrc = off.createBufferSource();
         micSrc.buffer = micBuf;
         const micGain = off.createGain();
-        micGain.gain.value = Number($('sl-mix-mic').value || 1.2);
+        micGain.gain.value = Number($('sl-mix-mic').value || 1.0);
         micSrc.connect(micGain);
         micGain.connect(off.destination);
 
@@ -724,16 +895,15 @@
           fb.connect(off.destination);
         }
 
-        const bgOffset = Math.max(0, state.latencyMs / 1000);
         const bgSrc = off.createBufferSource();
-        bgSrc.buffer = state.bgBuffer;
+        bgSrc.buffer = reducedBg;
         const bgGain = off.createGain();
         bgGain.gain.value = Number($('sl-mix-bg').value || 0.7);
         bgSrc.connect(bgGain);
         bgGain.connect(off.destination);
 
-        micSrc.start(0);
-        bgSrc.start(0, bgOffset);
+        micSrc.start(micStart);
+        bgSrc.start(0, Math.min(bgOffset, Math.max(0, reducedBg.duration - 0.1)));
         const rendered = await off.startRendering();
         outBlob = encodeWAV(rendered);
       } else {
@@ -747,7 +917,7 @@
 
       const dl = $('btn-download-song');
       dl.href = url;
-      dl.download = `${safeTitle} - AK AKASH Own Voice.${outBlob.type.includes('wav') ? 'wav' : 'webm'}`;
+      dl.download = `${safeTitle} - AK AKASH Ace Vocal.${outBlob.type.includes('wav') ? 'wav' : 'webm'}`;
       dl.classList.remove('hidden');
       $('rec-status').textContent = 'Ready! Preview or download to your local device.';
     } catch {
@@ -761,6 +931,76 @@
       dl.classList.remove('hidden');
       $('rec-status').textContent = 'Voice track ready to download.';
     }
+  }
+
+  function saveScoreCardPNG() {
+    const song = SONGS[state.songIndex] || { title: 'Own Voice Song', movie: 'AK AKASH' };
+    const canvas = document.createElement('canvas');
+    canvas.width = 720;
+    canvas.height = 420;
+    const ctx = canvas.getContext('2d');
+    const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#38bdf8';
+    const accent2 = getComputedStyle(document.documentElement).getPropertyValue('--accent-2').trim() || '#ec4899';
+
+    const bg = ctx.createLinearGradient(0, 0, 720, 420);
+    bg.addColorStop(0, '#091324');
+    bg.addColorStop(1, '#1e1b4b');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, 720, 420);
+
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 4;
+    ctx.strokeRect(20, 20, 680, 380);
+
+    ctx.fillStyle = accent;
+    ctx.font = '800 18px Segoe UI, sans-serif';
+    ctx.fillText('AK AKASH · ACE VOCAL STUDIO', 48, 68);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '800 32px Segoe UI, sans-serif';
+    ctx.fillText(song.title.slice(0, 32), 48, 122);
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '600 18px Segoe UI, sans-serif';
+    ctx.fillText(song.movie, 48, 152);
+
+    // Grade Badge
+    ctx.fillStyle = accent2;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(560, 56, 108, 108, 22);
+    else ctx.rect(560, 56, 108, 108);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 50px Segoe UI, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(state.lastGrade, 614, 126);
+    ctx.textAlign = 'left';
+
+    ctx.fillStyle = accent;
+    ctx.font = '900 44px Segoe UI, sans-serif';
+    ctx.fillText(`${state.score} pts`, 48, 224);
+
+    const bars = [
+      ['Lyrics Sync', state.lastMetrics.lyricsPct],
+      ['Rhythm', state.lastMetrics.rhythmPct],
+      ['Pitch Match', state.lastMetrics.pitchPct]
+    ];
+    bars.forEach(([label, pct], i) => {
+      const y = 268 + i * 38;
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = '600 16px Segoe UI, sans-serif';
+      ctx.fillText(`${label}`, 48, y + 14);
+      ctx.fillStyle = 'rgba(255,255,255,0.12)';
+      ctx.fillRect(175, y, 420, 16);
+      ctx.fillStyle = i === 1 ? accent2 : accent;
+      ctx.fillRect(175, y, Math.max(8, (pct / 100) * 420), 16);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(`${pct}%`, 612, y + 14);
+    });
+
+    const a = document.createElement('a');
+    a.href = canvas.toDataURL('image/png');
+    a.download = `${song.title.replace(/[^a-z0-9-_ ]/gi, '').trim()} - Ace Score Card.png`;
+    a.click();
   }
 
   function renderSongDropdown(filterText = '') {
@@ -784,7 +1024,7 @@
       sel.innerHTML = '<option value="-1">No matching songs</option>';
       return;
     }
-    sel.innerHTML = matches.map(({ s, idx }) => `<option value="${idx}">${s.title} — ${s.movie}</option>`).join('');
+    sel.innerHTML = matches.map(({ s, idx }) => `<option value="${idx}">${escapeHTML(s.title)} — ${escapeHTML(s.movie)}</option>`).join('');
     if (q && !matches.some((m) => m.idx === state.songIndex)) {
       state.songIndex = matches[0].idx;
       sel.value = String(state.songIndex);
@@ -806,10 +1046,21 @@
     $('studio-song-title').textContent = SONGS[state.songIndex]?.title || 'Ace Own Voice Studio';
     prewarmFirstChunk(SONGS[state.songIndex]?.src);
 
-    $('studio-song-search').addEventListener('input', (e) => {
-      renderSongDropdown(e.target.value);
+    // Sync SFX toggle
+    const syncSfx = () => {
+      const on = window.AK_SFX ? window.AK_SFX.isEnabled() : true;
+      $('btn-studio-sfx').textContent = `🔊 SFX: ${on ? 'ON' : 'OFF'}`;
+      $('btn-studio-sfx').classList.toggle('active', on);
+      $('btn-studio-sfx').setAttribute('aria-pressed', on ? 'true' : 'false');
+    };
+    syncSfx();
+    $('btn-studio-sfx').addEventListener('click', () => {
+      if (!window.AK_SFX) return;
+      window.AK_SFX.setEnabled(!window.AK_SFX.isEnabled());
+      syncSfx();
     });
 
+    $('studio-song-search').addEventListener('input', (e) => renderSongDropdown(e.target.value));
     sel.addEventListener('change', (e) => {
       const idx = Number(e.target.value);
       if (idx < 0) return;
@@ -825,17 +1076,35 @@
       if (state.micBoostNode) state.micBoostNode.gain.value = v;
     });
 
+    $('sl-vocal-cut').addEventListener('input', (e) => {
+      const pct = Number(e.target.value);
+      state.vocalCutStrength = pct / 100;
+      $('lbl-vocal-cut').textContent = `${pct}%`;
+      if (state.isRecording) applyKaraokeFilter(state.karaokeReduce);
+    });
+
     document.querySelectorAll('[data-stage-theme]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        document.documentElement.setAttribute('data-studio-theme', btn.dataset.stageTheme);
-        document.querySelectorAll('[data-stage-theme]').forEach((b) => b.classList.toggle('active', b === btn));
+        const theme = btn.dataset.stageTheme;
+        document.documentElement.setAttribute('data-studio-theme', theme);
+        const metaTheme = document.querySelector('meta[name="theme-color"]');
+        if (metaTheme && STAGE_COLORS[theme]) metaTheme.setAttribute('content', STAGE_COLORS[theme]);
+        document.querySelectorAll('[data-stage-theme]').forEach((b) => {
+          const active = b === btn;
+          b.classList.toggle('active', active);
+          b.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
       });
     });
 
     document.querySelectorAll('[data-fx]').forEach((btn) => {
       btn.addEventListener('click', () => {
         state.fx = btn.dataset.fx;
-        document.querySelectorAll('[data-fx]').forEach((b) => b.classList.toggle('active', b === btn));
+        document.querySelectorAll('[data-fx]').forEach((b) => {
+          const active = b === btn;
+          b.classList.toggle('active', active);
+          b.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
       });
     });
 
@@ -843,34 +1112,49 @@
       state.karaokeReduce = !state.karaokeReduce;
       $('btn-karaoke-reduce').textContent = `Vocal Reduce: ${state.karaokeReduce ? 'ON' : 'OFF'}`;
       $('btn-karaoke-reduce').classList.toggle('active', state.karaokeReduce);
+      $('btn-karaoke-reduce').setAttribute('aria-pressed', state.karaokeReduce ? 'true' : 'false');
       if (state.isRecording) applyKaraokeFilter(state.karaokeReduce);
+    });
+
+    $('btn-beat-guide').addEventListener('click', () => {
+      state.beatGuide = !state.beatGuide;
+      $('btn-beat-guide').textContent = `Beat: ${state.beatGuide ? 'ON' : 'OFF'}`;
+      $('btn-beat-guide').classList.toggle('active', state.beatGuide);
+      $('btn-beat-guide').setAttribute('aria-pressed', state.beatGuide ? 'true' : 'false');
     });
 
     $('btn-monitor').addEventListener('click', () => {
       state.monitor = !state.monitor;
       $('btn-monitor').textContent = `Monitor: ${state.monitor ? 'ON' : 'OFF'}`;
       $('btn-monitor').classList.toggle('active', state.monitor);
-      if (state.micMonitorGain) state.micMonitorGain.gain.value = state.monitor ? 0.65 : 0;
+      $('btn-monitor').setAttribute('aria-pressed', state.monitor ? 'true' : 'false');
+      if (state.micMonitorGain) state.micMonitorGain.gain.value = state.monitor ? 0.6 : 0;
     });
 
     $('btn-countdown').addEventListener('click', () => {
       state.countdown = !state.countdown;
       $('btn-countdown').textContent = state.countdown ? 'ON' : 'OFF';
       $('btn-countdown').classList.toggle('active', state.countdown);
+      $('btn-countdown').setAttribute('aria-pressed', state.countdown ? 'true' : 'false');
     });
 
     $('btn-tanglish').addEventListener('click', () => {
       state.tanglish = !state.tanglish;
       $('btn-tanglish').textContent = `Tanglish: ${state.tanglish ? 'ON' : 'OFF'}`;
       $('btn-tanglish').classList.toggle('active', state.tanglish);
+      $('btn-tanglish').setAttribute('aria-pressed', state.tanglish ? 'true' : 'false');
       renderLyrics();
     });
 
     $('btn-sync-lyrics').addEventListener('click', fetchLyricsForCurrentSong);
-    $('btn-toggle-lrc').addEventListener('click', () => $('lrc-paste-box').classList.toggle('hidden'));
+    $('btn-toggle-lrc').addEventListener('click', () => {
+      const hidden = $('lrc-paste-box').classList.toggle('hidden');
+      $('btn-toggle-lrc').setAttribute('aria-expanded', hidden ? 'false' : 'true');
+    });
     $('btn-apply-lrc').addEventListener('click', () => {
       state.parsedLyrics = parseLRC($('lrc-textarea').value);
       $('lrc-paste-box').classList.add('hidden');
+      $('btn-toggle-lrc').setAttribute('aria-expanded', 'false');
       renderLyrics();
     });
 
@@ -903,8 +1187,31 @@
     $('btn-pause-rec').addEventListener('click', togglePause);
     $('btn-stop-rec').addEventListener('click', stopRecording);
     $('btn-generate-song').addEventListener('click', generateSong);
+    $('btn-save-scorecard').addEventListener('click', saveScoreCardPNG);
+    $('btn-reset-take').addEventListener('click', () => {
+      $('result-panel').classList.add('hidden');
+      $('preview-player').classList.add('hidden');
+      $('btn-download-song').classList.add('hidden');
+      $('studio-timer').textContent = '00:00';
+      $('hud-score').textContent = '0';
+      $('hud-pitch').textContent = '—';
+      $('hud-rhythm').textContent = '—';
+      $('hud-streak').textContent = '0x';
+      $('rec-status').textContent = 'Ready for a fresh take!';
+    });
 
-    bgAudio.addEventListener('timeupdate', () => syncLyricsAt(bgAudio.currentTime || 0));
+    bgAudio.addEventListener('progress', () => { lastBgProgress = Date.now(); });
+    bgAudio.addEventListener('timeupdate', () => {
+      lastBgProgress = Date.now();
+      syncLyricsAt(bgAudio.currentTime || 0);
+    });
+    bgAudio.addEventListener('ended', () => {
+      if (state.isRecording) stopRecording();
+    });
+
+    if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+      navigator.serviceWorker.register('./sw.js').then((r) => r.update().catch(() => {})).catch(() => {});
+    }
 
     fetchLyricsForCurrentSong();
     startVisualLoop();

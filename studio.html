@@ -3,12 +3,17 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#0b1024">
+  <meta name="theme-color" content="#38bdf8">
+  <meta name="description" content="AK AKASH Ace Vocal Studio — Pro karaoke recording with live pitch &amp; lyric guide bars.">
   <title>AK AKASH · Ace Vocal Studio</title>
+  <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" href="assets/logo.png">
+  <link rel="apple-touch-icon" href="assets/logo.png">
   <link rel="stylesheet" href="css/studio.css">
 </head>
 <body>
+  <a href="#studio-main" class="skip-link">Skip to studio controls</a>
+
   <div class="stage-bg" aria-hidden="true">
     <span class="spot s1"></span>
     <span class="spot s2"></span>
@@ -19,7 +24,7 @@
     <header class="studio-topbar glass">
       <div class="topbar-left">
         <a href="index.html" class="back-btn" title="Back to Song Centre">← Library</a>
-        <img src="assets/logo.png" alt="AK AKASH" class="topbar-logo">
+        <img src="assets/logo.png" alt="AK AKASH" class="topbar-logo" width="40" height="40">
         <div>
           <div class="topbar-badge">ACE VOCAL STUDIO · AK AKASH</div>
           <h1 id="studio-song-title" class="topbar-title">Ace Own Voice Studio</h1>
@@ -28,13 +33,14 @@
 
       <div class="topbar-right">
         <div class="theme-pills" role="group" aria-label="Studio Stage Theme">
-          <button class="pill active" data-stage-theme="ace-neon" type="button">Ace Neon</button>
-          <button class="pill" data-stage-theme="azure" type="button">Midnight Azure</button>
-          <button class="pill" data-stage-theme="gold" type="button">Gold Stage</button>
-          <button class="pill" data-stage-theme="warm" type="button">Acoustic</button>
+          <button class="pill active" data-stage-theme="ace-neon" type="button" aria-pressed="true">Ace Neon</button>
+          <button class="pill" data-stage-theme="azure" type="button" aria-pressed="false">Midnight Azure</button>
+          <button class="pill" data-stage-theme="gold" type="button" aria-pressed="false">Gold Stage</button>
+          <button class="pill" data-stage-theme="warm" type="button" aria-pressed="false">Acoustic</button>
         </div>
+        <button id="btn-studio-sfx" class="pill active" type="button" aria-pressed="true" title="Toggle button click sounds">🔊 SFX: ON</button>
         <div class="studio-search-box">
-          <input id="studio-song-search" type="search" placeholder="Search song (e.g. VA)..." autocomplete="off" aria-label="Search studio songs">
+          <input id="studio-song-search" type="search" placeholder="Search song (e.g. V or VA)..." autocomplete="off" aria-label="Search studio songs">
           <select id="studio-song-select" aria-label="Select Song"></select>
         </div>
       </div>
@@ -69,16 +75,20 @@
     </section>
 
     <!-- Main Studio Stage -->
-    <main class="studio-main">
+    <main id="studio-main" class="studio-main" tabindex="-1">
       <!-- Left: Pitch Lane + Teleprompter Lyrics -->
-      <section class="stage-col glass">
+      <section class="stage-col glass" aria-label="Singing Stage">
         <div class="pitch-lane-wrap">
           <div class="lane-header">
-            <span class="small-label">Ace Pitch &amp; Lyric Guide Lane (High · Center · Low)</span>
-            <span id="detected-note" class="note-badge">Note: —</span>
+            <span class="small-label">Ace Pitch &amp; Lyric Guide Lane (High · Avg · Low)</span>
+            <div class="lane-badges">
+              <span id="target-band-badge" class="target-badge">Target: —</span>
+              <span id="detected-note" class="note-badge">Note: —</span>
+            </div>
           </div>
-          <canvas id="pitch-lane-canvas" width="760" height="150"></canvas>
-          <div id="countdown-overlay" class="countdown-overlay hidden">3</div>
+          <canvas id="pitch-lane-canvas" width="760" height="165" aria-label="Scrolling vocal pitch and lyric guide lane"></canvas>
+          <div id="hit-callout" class="hit-callout" aria-hidden="true"></div>
+          <div id="countdown-overlay" class="countdown-overlay hidden" aria-live="assertive">3</div>
         </div>
 
         <div class="lyrics-stage-wrap">
@@ -86,20 +96,21 @@
             <span class="small-label">Teleprompter Lyrics</span>
             <div class="lyrics-stage-btns">
               <button id="btn-sync-lyrics" class="chip-btn" type="button">↻ Sync LRCLIB</button>
-              <button id="btn-tanglish" class="chip-btn active" type="button">Tanglish: ON</button>
-              <button id="btn-toggle-lrc" class="chip-btn" type="button">Paste .lrc</button>
+              <button id="btn-tanglish" class="chip-btn active" type="button" aria-pressed="true">Tanglish: ON</button>
+              <button id="btn-toggle-lrc" class="chip-btn" type="button" aria-expanded="false" aria-controls="lrc-paste-box">Paste .lrc</button>
             </div>
           </div>
 
-          <div id="teleprompter-box" class="teleprompter-box">
+          <div id="teleprompter-box" class="teleprompter-box" aria-live="polite">
             <div id="lyric-prev" class="tp-line tp-prev">Ready to sing...</div>
             <div id="lyric-curr" class="tp-line tp-curr">Press Start Recording to begin!</div>
             <div id="lyric-next" class="tp-line tp-next">Background music + lyrics will play together.</div>
           </div>
 
-          <div id="lyrics-scroll-list" class="lyrics-scroll-list"></div>
+          <div id="lyrics-scroll-list" class="lyrics-scroll-list" aria-label="Synced lyrics list"></div>
 
           <div id="lrc-paste-box" class="lrc-paste-box hidden">
+            <label for="lrc-textarea" class="sr-only">Paste LRC lyrics</label>
             <textarea id="lrc-textarea" rows="4" placeholder="[00:12.00] Paste synced .lrc lyrics here..."></textarea>
             <button id="btn-apply-lrc" class="btn-primary btn-sm" type="button">Apply Lyrics</button>
           </div>
@@ -107,33 +118,41 @@
       </section>
 
       <!-- Right: Vocal FX, Latency, Mic & Export -->
-      <aside class="controls-col glass">
+      <aside class="controls-col glass" aria-label="Recording Controls and Mixer">
         <div class="panel-block">
           <div class="small-label">Vocal FX Preset (Ace Pro)</div>
-          <div id="fx-presets" class="fx-grid">
-            <button class="fx-btn active" data-fx="studio" type="button">🎙️ Studio</button>
-            <button class="fx-btn" data-fx="superstar" type="button">🌟 Superstar</button>
-            <button class="fx-btn" data-fx="concert" type="button">🏟️ Concert Hall</button>
-            <button class="fx-btn" data-fx="indie" type="button">🎸 Indie Warm</button>
-            <button class="fx-btn" data-fx="raw" type="button">🎚️ Dry / Raw</button>
+          <div id="fx-presets" class="fx-grid" role="group" aria-label="Vocal FX Presets">
+            <button class="fx-btn active" data-fx="studio" type="button" aria-pressed="true">🎙️ Studio</button>
+            <button class="fx-btn" data-fx="superstar" type="button" aria-pressed="false">🌟 Superstar</button>
+            <button class="fx-btn" data-fx="concert" type="button" aria-pressed="false">🏟️ Concert Hall</button>
+            <button class="fx-btn" data-fx="indie" type="button" aria-pressed="false">🎸 Indie Warm</button>
+            <button class="fx-btn" data-fx="raw" type="button" aria-pressed="false">🎚️ Dry / Raw</button>
           </div>
         </div>
 
         <div class="panel-block">
           <div class="row-between">
             <span class="small-label">Karaoke &amp; Monitor</span>
-            <button id="btn-karaoke-reduce" class="chip-btn active" type="button">Vocal Reduce: ON</button>
+            <button id="btn-karaoke-reduce" class="chip-btn active" type="button" aria-pressed="true">Vocal Reduce: ON</button>
           </div>
           <div class="slider-row">
-            <label>BG Music Vol <span id="lbl-bg-vol">70%</span></label>
+            <label for="sl-vocal-cut">Vocal Cut Strength <span id="lbl-vocal-cut">85%</span></label>
+            <input id="sl-vocal-cut" type="range" min="0" max="100" step="5" value="85">
+          </div>
+          <div class="slider-row">
+            <label for="sl-bg-vol">BG Music Vol <span id="lbl-bg-vol">70%</span></label>
             <input id="sl-bg-vol" type="range" min="0" max="1" step="0.05" value="0.7">
           </div>
           <div class="row-between">
             <span class="small-text">Earphone Voice Monitor</span>
-            <button id="btn-monitor" class="chip-btn" type="button">Monitor: OFF</button>
+            <button id="btn-monitor" class="chip-btn" type="button" aria-pressed="false">Monitor: OFF</button>
+          </div>
+          <div class="row-between">
+            <span class="small-text">Beat Guide Pulse</span>
+            <button id="btn-beat-guide" class="chip-btn active" type="button" aria-pressed="true">Beat: ON</button>
           </div>
           <div class="slider-row">
-            <label>Tempo / Speed <span id="lbl-tempo">1.00x</span></label>
+            <label for="sl-tempo">Tempo / Speed <span id="lbl-tempo">1.00x</span></label>
             <input id="sl-tempo" type="range" min="0.8" max="1.2" step="0.05" value="1">
           </div>
         </div>
@@ -144,28 +163,28 @@
             <button id="btn-auto-latency" class="chip-btn" type="button">⚡ Auto-Detect</button>
           </div>
           <div class="slider-row">
-            <label>Mic Offset <span id="lbl-latency">0 ms</span></label>
+            <label for="sl-latency">Mic Offset <span id="lbl-latency">0 ms</span></label>
             <input id="sl-latency" type="range" min="-250" max="250" step="10" value="0">
           </div>
           <div class="row-between">
             <span class="small-text">3-2-1 Countdown</span>
-            <button id="btn-countdown" class="chip-btn active" type="button">ON</button>
+            <button id="btn-countdown" class="chip-btn active" type="button" aria-pressed="true">ON</button>
           </div>
         </div>
 
         <div class="panel-block">
           <div class="small-label">Mic Input Level &amp; Pro Boost</div>
           <div class="slider-row">
-            <label>Mic Gain Boost <span id="lbl-mic-boost">150%</span></label>
+            <label for="sl-mic-boost">Mic Gain Boost <span id="lbl-mic-boost">150%</span></label>
             <input id="sl-mic-boost" type="range" min="1.0" max="2.5" step="0.1" value="1.5">
           </div>
-          <canvas id="mic-meter-canvas" width="320" height="32"></canvas>
+          <canvas id="mic-meter-canvas" width="320" height="32" aria-label="Live microphone input level"></canvas>
           <div class="rec-buttons">
             <button id="btn-start-rec" class="btn-record" type="button">🎤 Start Recording</button>
             <button id="btn-pause-rec" class="btn-secondary hidden" type="button">⏸ Pause</button>
             <button id="btn-stop-rec" class="btn-stop hidden" type="button">⏹ Finish Song</button>
           </div>
-          <div id="rec-status" class="muted-text small-text">🎧 Use earphones for studio-grade separation.</div>
+          <div id="rec-status" class="muted-text small-text" aria-live="polite">🎧 Use earphones for studio-grade separation.</div>
         </div>
 
         <!-- Post-Recording Score Card & Local Mix/Download -->
@@ -185,18 +204,28 @@
           </div>
 
           <div class="slider-row">
-            <label>Mix Voice <span id="lbl-mix-mic">120%</span></label>
-            <input id="sl-mix-mic" type="range" min="0.2" max="2" step="0.1" value="1.2">
+            <label for="sl-mix-mic">Mix Voice <span id="lbl-mix-mic">100%</span></label>
+            <input id="sl-mix-mic" type="range" min="0.2" max="2" step="0.1" value="1.0">
           </div>
           <div class="slider-row">
-            <label>Mix BG Music <span id="lbl-mix-bg">70%</span></label>
+            <label for="sl-mix-bg">Mix BG Music <span id="lbl-mix-bg">70%</span></label>
             <input id="sl-mix-bg" type="range" min="0.1" max="1.5" step="0.1" value="0.7">
           </div>
 
           <button id="btn-generate-song" class="btn-record" type="button">✨ Generate Own Voice Song</button>
+          <div class="rec-buttons">
+            <button id="btn-save-scorecard" class="btn-secondary" type="button">🖼️ Save Score Card</button>
+            <button id="btn-reset-take" class="btn-secondary" type="button">↻ New Take</button>
+          </div>
           <audio id="preview-player" controls class="hidden"></audio>
           <a id="btn-download-song" class="btn-download hidden" download="own-voice-song.wav">⬇️ Download Song to Device</a>
           <div class="muted-text small-text">Saved locally on your device only — never uploaded.</div>
+        </div>
+
+        <!-- Session Take History -->
+        <div id="takes-panel" class="panel-block hidden">
+          <div class="small-label">Session Takes (Compare &amp; Replay)</div>
+          <div id="takes-list" class="takes-list"></div>
         </div>
       </aside>
     </main>
@@ -204,6 +233,7 @@
 
   <audio id="bg-audio" preload="auto"></audio>
   <script src="js/songs.js"></script>
+  <script src="js/sfx.js"></script>
   <script src="js/studio.js"></script>
 </body>
 </html>

@@ -15,6 +15,8 @@
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
+  <a href="#main-content" class="skip-link">Skip to songs</a>
+
   <!-- Persistent Welcome / Gift Splash -->
   <div id="intro-gate" class="intro-gate" role="dialog" aria-modal="true" aria-labelledby="intro-title">
     <canvas id="confetti-canvas" class="confetti-canvas" aria-hidden="true"></canvas>
@@ -25,13 +27,13 @@
       <span class="bokeh b4"></span>
     </div>
     <div class="intro-card glass-card">
-      <div class="intro-badge">Welocme to the Peace World 💙</div>
+      <div class="intro-badge">Welcome to the Peace World 💙</div>
       <div class="intro-logo-wrap">
-        <img src="assets/logo.png" alt="AK AKASH Logo" class="intro-logo">
+        <img src="assets/logo.png" alt="AK AKASH Logo" class="intro-logo" width="104" height="104">
       </div>
       <h1 id="intro-title" class="intro-title">AK AKASH's Song Centre</h1>
       <p class="intro-tagline">Welcome. This is AK AKASH's favorite song center.</p>
-      <div class="intro-meta">55 Curated Tracks · Zero-Latency Studio · Offline Ready</div>
+      <div class="intro-meta">55 Curated Tracks · Ace Vocal Studio · Instant Playback</div>
       <button id="btn-enter-studio" class="btn-primary intro-cta" type="button">
         <span>Open Your Gift &amp; Enter Studio</span>
       </button>
@@ -44,45 +46,46 @@
     <!-- Left Sidebar -->
     <aside id="sidebar" class="sidebar glass-panel" aria-label="Primary Navigation">
       <div class="brand-header">
-        <img src="assets/logo.png" alt="AK AKASH" class="brand-logo">
+        <img src="assets/logo.png" alt="AK AKASH" class="brand-logo" width="44" height="44">
         <div class="brand-text">
           <span class="brand-name">AK AKASH</span>
           <span class="brand-sub">Song Centre</span>
         </div>
       </div>
 
-      <nav class="sidebar-nav">
-        <button id="nav-home" class="nav-item active" data-view="home" type="button">
-          <span class="nav-icon">🏠</span><span>Home</span>
+      <nav class="sidebar-nav" aria-label="Library Views">
+        <button id="nav-home" class="nav-item active" data-view="home" type="button" aria-current="page">
+          <span class="nav-icon" aria-hidden="true">🏠</span><span>Home</span>
         </button>
         <button id="nav-search" class="nav-item" data-view="search" type="button">
-          <span class="nav-icon">🔍</span><span>Search</span>
+          <span class="nav-icon" aria-hidden="true">🔍</span><span>Search</span>
         </button>
         <button id="nav-liked" class="nav-item" data-view="liked" type="button">
-          <span class="nav-icon">💙</span><span>Liked Songs</span>
-          <span id="liked-count-badge" class="nav-badge">0</span>
+          <span class="nav-icon" aria-hidden="true">💙</span><span>Liked Songs</span>
+          <span id="liked-count-badge" class="nav-badge" aria-live="polite">0</span>
         </button>
         <button id="nav-playlists" class="nav-item" data-view="playlists" type="button">
-          <span class="nav-icon">🎼</span><span>Playlists</span>
+          <span class="nav-icon" aria-hidden="true">🎼</span><span>Playlists</span>
         </button>
         <button id="nav-recent" class="nav-item" data-view="recent" type="button">
-          <span class="nav-icon">🕒</span><span>Recently Played</span>
+          <span class="nav-icon" aria-hidden="true">🕒</span><span>Recently Played</span>
         </button>
       </nav>
 
       <div class="sidebar-section">
         <div class="sidebar-label">Studio Theme</div>
         <div id="theme-switcher" class="theme-switcher" role="group" aria-label="Theme Switcher">
-          <button class="theme-dot" data-theme-choice="azure" title="Midnight Azure" aria-label="Midnight Azure theme"></button>
-          <button class="theme-dot" data-theme-choice="blossom" title="Sakura Blossom" aria-label="Sakura Blossom theme"></button>
-          <button class="theme-dot" data-theme-choice="lavender" title="Lavender Dream" aria-label="Lavender Dream theme"></button>
-          <button class="theme-dot" data-theme-choice="sunset" title="Sunset Rose" aria-label="Sunset Rose theme"></button>
-          <button class="theme-dot" data-theme-choice="mint" title="Emerald Mint" aria-label="Emerald Mint theme"></button>
-          <button class="theme-dot" data-theme-choice="velvet" title="Golden Velvet" aria-label="Golden Velvet theme"></button>
+          <button class="theme-dot" data-theme-choice="azure" title="Midnight Azure" aria-label="Midnight Azure theme" aria-pressed="true" type="button"></button>
+          <button class="theme-dot" data-theme-choice="blossom" title="Sakura Blossom" aria-label="Sakura Blossom theme" aria-pressed="false" type="button"></button>
+          <button class="theme-dot" data-theme-choice="lavender" title="Lavender Dream" aria-label="Lavender Dream theme" aria-pressed="false" type="button"></button>
+          <button class="theme-dot" data-theme-choice="sunset" title="Sunset Rose" aria-label="Sunset Rose theme" aria-pressed="false" type="button"></button>
+          <button class="theme-dot" data-theme-choice="mint" title="Emerald Mint" aria-label="Emerald Mint theme" aria-pressed="false" type="button"></button>
+          <button class="theme-dot" data-theme-choice="velvet" title="Golden Velvet" aria-label="Golden Velvet theme" aria-pressed="false" type="button"></button>
         </div>
       </div>
 
       <div class="sidebar-actions">
+        <button id="btn-sfx-toggle" class="btn-ghost" type="button" aria-pressed="true">🔊 Button Sounds: ON</button>
         <button id="btn-replay-intro" class="btn-ghost" type="button">✨ Replay Intro</button>
         <button id="btn-install-pwa" class="btn-ghost hidden" type="button">📲 Install App</button>
         <button id="btn-open-studio-desktop" class="btn-ghost mobile-tablet-only" type="button">🎛️ Open Studio</button>
@@ -94,27 +97,28 @@
     </aside>
 
     <!-- Center Library -->
-    <main id="main-content" class="main-content">
+    <main id="main-content" class="main-content" tabindex="-1">
       <header class="top-bar">
         <div class="search-wrap">
           <span class="search-icon" aria-hidden="true">🔍</span>
-          <input id="search-input" type="search" placeholder="Search songs, movies, or singers..." autocomplete="off" aria-label="Search songs">
+          <input id="search-input" type="search" placeholder="Search songs, movies, or singers (try V or VA)..." autocomplete="off" aria-label="Search songs">
           <button id="btn-clear-search" class="icon-btn hidden" type="button" aria-label="Clear search">✕</button>
         </div>
         <div class="top-bar-actions">
-          <button id="btn-toggle-studio" class="btn-pill" type="button" title="Toggle Studio Panel">🎛️ Studio</button>
+          <button id="btn-toggle-studio" class="btn-pill" type="button" title="Toggle Studio Panel" aria-expanded="true" aria-controls="studio-panel">🎛️ Studio</button>
           <button id="btn-shortcuts" class="icon-btn" type="button" title="Keyboard Shortcuts (?)" aria-label="Keyboard Shortcuts">?</button>
         </div>
       </header>
 
       <!-- Hero Banner -->
       <section class="hero-banner glass-card" aria-label="Welcome Banner">
-        <div class="hero-badge">Welocme to the Peace World 💙</div>
+        <div class="hero-badge">Welcome to the Peace World 💙</div>
         <h2 id="hero-greeting" class="hero-greeting">Welcome, AK AKASH</h2>
         <p class="hero-tagline">Welcome. This is AK AKASH's favorite song center.</p>
         <div class="hero-actions">
           <button id="btn-play-all" class="btn-primary" type="button">▶ Play All</button>
           <button id="btn-surprise" class="btn-secondary" type="button">🎲 Surprise Me</button>
+          <button id="btn-hero-ace" class="btn-secondary" type="button">🎤 Ace Vocal Studio</button>
         </div>
       </section>
 
@@ -124,12 +128,13 @@
       </section>
 
       <!-- Playlists View Header (shown when Playlists tab active) -->
-      <section id="playlists-bar" class="playlists-bar glass-card hidden">
+      <section id="playlists-bar" class="playlists-bar glass-card hidden" aria-label="Manage Playlists">
         <div class="playlists-header">
           <h3>Your Playlists</h3>
           <div class="playlists-header-actions">
             <button id="btn-add-current-to-pl" class="btn-primary btn-sm" type="button">＋ Add Playing</button>
-            <button id="btn-new-playlist" class="btn-secondary btn-sm" type="button">+ New Playlist</button>
+            <button id="btn-new-playlist" class="btn-secondary btn-sm" type="button">+ New</button>
+            <button id="btn-delete-playlist" class="btn-danger-ghost btn-sm hidden" type="button" aria-label="Delete selected playlist">🗑 Delete</button>
           </div>
         </div>
         <div id="playlists-grid" class="playlists-grid"></div>
@@ -138,8 +143,20 @@
       <!-- Tracklist Section -->
       <section class="library-section" aria-label="Tracklist">
         <div class="section-header">
-          <h3 id="view-title">All Songs</h3>
-          <span id="track-count-label" class="muted-text">55 tracks</span>
+          <div class="section-title-group">
+            <h3 id="view-title">All Songs</h3>
+            <span id="track-count-label" class="muted-text" aria-live="polite">55 tracks</span>
+          </div>
+          <label class="sort-wrap">
+            <span class="sr-only">Sort songs</span>
+            <select id="sort-select" aria-label="Sort songs">
+              <option value="default">Default Order</option>
+              <option value="az">Title A–Z</option>
+              <option value="za">Title Z–A</option>
+              <option value="movie">Movie / Album</option>
+              <option value="singer">Singer</option>
+            </select>
+          </label>
         </div>
         <div id="track-list" class="track-list"></div>
       </section>
@@ -152,26 +169,26 @@
         <button id="btn-close-studio" class="icon-btn studio-close-btn" type="button" aria-label="Close Studio">×</button>
       </div>
 
-      <div id="studio-tabs" class="studio-tabs" role="tablist">
-        <button class="studio-tab active" data-tab="visualizer" role="tab" aria-selected="true" type="button">Viz &amp; EQ</button>
-        <button class="studio-tab" data-tab="vocal" role="tab" aria-selected="false" type="button">Own Voice</button>
-        <button class="studio-tab" data-tab="lyrics" role="tab" aria-selected="false" type="button">Lyrics</button>
-        <button class="studio-tab" data-tab="ambient" role="tab" aria-selected="false" type="button">Ambient</button>
-        <button class="studio-tab" data-tab="queue" role="tab" aria-selected="false" type="button">Queue</button>
+      <div id="studio-tabs" class="studio-tabs" role="tablist" aria-label="Studio Sections">
+        <button id="tab-btn-visualizer" class="studio-tab active" data-tab="visualizer" role="tab" aria-selected="true" aria-controls="tab-visualizer" type="button">Viz &amp; EQ</button>
+        <button id="tab-btn-vocal" class="studio-tab" data-tab="vocal" role="tab" aria-selected="false" aria-controls="tab-vocal" tabindex="-1" type="button">Ace Voice</button>
+        <button id="tab-btn-lyrics" class="studio-tab" data-tab="lyrics" role="tab" aria-selected="false" aria-controls="tab-lyrics" tabindex="-1" type="button">Lyrics</button>
+        <button id="tab-btn-ambient" class="studio-tab" data-tab="ambient" role="tab" aria-selected="false" aria-controls="tab-ambient" tabindex="-1" type="button">Ambient</button>
+        <button id="tab-btn-queue" class="studio-tab" data-tab="queue" role="tab" aria-selected="false" aria-controls="tab-queue" tabindex="-1" type="button">Queue</button>
       </div>
 
       <!-- Tab 1: Visualizer & EQ -->
-      <div id="tab-visualizer" class="studio-tab-pane active">
+      <div id="tab-visualizer" class="studio-tab-pane active" role="tabpanel" aria-labelledby="tab-btn-visualizer">
         <div class="viz-card glass-card">
           <div class="viz-controls">
             <span class="small-label">Visualizer</span>
-            <div class="viz-modes">
-              <button class="chip-btn active" data-viz="bars" type="button">Bars</button>
-              <button class="chip-btn" data-viz="wave" type="button">Wave</button>
-              <button class="chip-btn" data-viz="orb" type="button">Orb</button>
+            <div class="viz-modes" role="group" aria-label="Visualizer Mode">
+              <button class="chip-btn active" data-viz="bars" type="button" aria-pressed="true">Bars</button>
+              <button class="chip-btn" data-viz="wave" type="button" aria-pressed="false">Wave</button>
+              <button class="chip-btn" data-viz="orb" type="button" aria-pressed="false">Orb</button>
             </div>
           </div>
-          <canvas id="visualizer-canvas" width="320" height="140"></canvas>
+          <canvas id="visualizer-canvas" width="320" height="140" aria-label="Live audio visualizer"></canvas>
         </div>
 
         <div class="eq-card glass-card">
@@ -188,23 +205,23 @@
           </div>
           <div id="eq-sliders" class="eq-sliders">
             <div class="eq-band">
-              <input type="range" min="-12" max="12" step="1" value="0" data-band="0" aria-label="60Hz">
+              <input type="range" min="-12" max="12" step="1" value="0" data-band="0" aria-label="60Hz band">
               <span>60Hz</span>
             </div>
             <div class="eq-band">
-              <input type="range" min="-12" max="12" step="1" value="0" data-band="1" aria-label="230Hz">
+              <input type="range" min="-12" max="12" step="1" value="0" data-band="1" aria-label="230Hz band">
               <span>230Hz</span>
             </div>
             <div class="eq-band">
-              <input type="range" min="-12" max="12" step="1" value="0" data-band="2" aria-label="910Hz">
+              <input type="range" min="-12" max="12" step="1" value="0" data-band="2" aria-label="910Hz band">
               <span>910Hz</span>
             </div>
             <div class="eq-band">
-              <input type="range" min="-12" max="12" step="1" value="0" data-band="3" aria-label="3.6kHz">
+              <input type="range" min="-12" max="12" step="1" value="0" data-band="3" aria-label="3.6kHz band">
               <span>3.6k</span>
             </div>
             <div class="eq-band">
-              <input type="range" min="-12" max="12" step="1" value="0" data-band="4" aria-label="14kHz">
+              <input type="range" min="-12" max="12" step="1" value="0" data-band="4" aria-label="14kHz band">
               <span>14k</span>
             </div>
           </div>
@@ -230,7 +247,7 @@
               <button id="btn-loop-clear" class="chip-btn" type="button">Clear</button>
             </div>
           </div>
-          <div id="ab-status" class="muted-text small-text">A–B Loop: Off</div>
+          <div id="ab-status" class="muted-text small-text" aria-live="polite">A–B Loop: Off</div>
           <div class="tool-row vocal-launch-row">
             <span class="small-label">Songs Tools</span>
             <button id="btn-open-vocal-studio" class="btn-primary btn-sm" type="button">🎤 Record Own Voice</button>
@@ -238,54 +255,58 @@
         </div>
       </div>
 
-      <!-- Tab: Own Voice Studio Launcher -->
-      <div id="tab-vocal" class="studio-tab-pane">
+      <!-- Tab: Ace Own Voice Studio Launcher -->
+      <div id="tab-vocal" class="studio-tab-pane" role="tabpanel" aria-labelledby="tab-btn-vocal">
         <div class="vocal-card glass-card">
-          <div class="small-label">Own Voice Recording Studio</div>
+          <div class="small-label">Ace Own Voice Studio</div>
           <div id="vocal-mini-song" class="vocal-song-name">Select a song to sing</div>
-          <p class="muted-text small-text">Open the dedicated full-screen studio to play background music + synced lyrics while recording your own voice and downloading it locally.</p>
-          <button id="btn-launch-vocal-modal" class="btn-primary" type="button">🎙️ Open Own Voice Studio</button>
+          <p class="muted-text small-text">Launch the full-screen Ace Vocal Studio with High/Avg/Low pitch &amp; lyric guide bars, adjustable karaoke cut, Vocal FX, latency sync, Take History, and shareable PNG score card.</p>
+          <button id="btn-launch-vocal-modal" class="btn-primary" type="button">🎙️ Open Ace Vocal Studio</button>
         </div>
       </div>
 
       <!-- Tab 2: Lyrics -->
-      <div id="tab-lyrics" class="studio-tab-pane">
+      <div id="tab-lyrics" class="studio-tab-pane" role="tabpanel" aria-labelledby="tab-btn-lyrics">
         <div class="lyrics-toolbar">
           <button id="btn-fetch-lyrics" class="btn-secondary btn-sm" type="button">↻ Sync LRCLIB</button>
-          <button id="btn-tanglish-toggle" class="chip-btn active" type="button">Tanglish: ON</button>
-          <button id="btn-toggle-lrc-editor" class="chip-btn" type="button">Edit .lrc</button>
+          <button id="btn-tanglish-toggle" class="chip-btn active" type="button" aria-pressed="true">Tanglish: ON</button>
+          <button id="btn-toggle-lrc-editor" class="chip-btn" type="button" aria-expanded="false" aria-controls="lrc-editor-box">Edit .lrc</button>
         </div>
-        <div id="lyrics-status" class="muted-text small-text">Play a song to view synced lyrics.</div>
+        <div id="lyrics-status" class="muted-text small-text" aria-live="polite">Play a song to view synced lyrics.</div>
         <div id="lyrics-container" class="lyrics-container"></div>
         <div id="lrc-editor-box" class="lrc-editor-box hidden">
+          <label for="lrc-editor" class="sr-only">Custom LRC lyrics editor</label>
           <textarea id="lrc-editor" rows="5" placeholder="[00:12.00] Paste LRC lyrics here..."></textarea>
           <div class="lrc-editor-actions">
             <button id="btn-save-lrc" class="btn-primary btn-sm" type="button">Save Lyrics</button>
             <button id="btn-import-lrc" class="btn-secondary btn-sm" type="button">Import .lrc</button>
-            <input id="lrc-file-input" type="file" accept=".lrc,.txt" class="hidden">
+            <input id="lrc-file-input" type="file" accept=".lrc,.txt" class="hidden" aria-label="Import LRC file">
           </div>
         </div>
       </div>
 
       <!-- Tab 3: Ambient & Timers -->
-      <div id="tab-ambient" class="studio-tab-pane">
+      <div id="tab-ambient" class="studio-tab-pane" role="tabpanel" aria-labelledby="tab-btn-ambient">
         <div class="ambient-card glass-card">
-          <div class="small-label">Ambient Sound Mixer</div>
+          <div class="eq-header">
+            <span class="small-label">Ambient Sound Mixer</span>
+            <button id="btn-stop-ambient" class="chip-btn" type="button">Stop All</button>
+          </div>
           <div class="ambient-list">
             <div class="ambient-item">
-              <button class="ambient-toggle" data-ambient="rain" type="button">🌧️ Soft Rain</button>
+              <button class="ambient-toggle" data-ambient="rain" type="button" aria-pressed="false">🌧️ Soft Rain</button>
               <input type="range" min="0" max="1" step="0.05" value="0.4" data-ambient-vol="rain" aria-label="Soft Rain volume">
             </div>
             <div class="ambient-item">
-              <button class="ambient-toggle" data-ambient="brown" type="button">🌊 Brown Noise</button>
+              <button class="ambient-toggle" data-ambient="brown" type="button" aria-pressed="false">🌊 Brown Noise</button>
               <input type="range" min="0" max="1" step="0.05" value="0.35" data-ambient-vol="brown" aria-label="Brown Noise volume">
             </div>
             <div class="ambient-item">
-              <button class="ambient-toggle" data-ambient="ocean" type="button">🏖️ Ocean Waves</button>
+              <button class="ambient-toggle" data-ambient="ocean" type="button" aria-pressed="false">🏖️ Ocean Waves</button>
               <input type="range" min="0" max="1" step="0.05" value="0.4" data-ambient-vol="ocean" aria-label="Ocean Waves volume">
             </div>
             <div class="ambient-item">
-              <button class="ambient-toggle" data-ambient="vinyl" type="button">📀 Vinyl Crackle</button>
+              <button class="ambient-toggle" data-ambient="vinyl" type="button" aria-pressed="false">📀 Vinyl Crackle</button>
               <input type="range" min="0" max="1" step="0.05" value="0.3" data-ambient-vol="vinyl" aria-label="Vinyl Crackle volume">
             </div>
           </div>
@@ -293,7 +314,7 @@
 
         <div class="timer-card glass-card">
           <div class="small-label">Pomodoro Focus Timer</div>
-          <div id="pomo-display" class="timer-display">25:00</div>
+          <div id="pomo-display" class="timer-display" aria-live="off">25:00</div>
           <div class="timer-btns">
             <button id="btn-pomo-start" class="btn-primary btn-sm" type="button">Start</button>
             <button id="btn-pomo-reset" class="btn-secondary btn-sm" type="button">Reset</button>
@@ -301,9 +322,9 @@
         </div>
 
         <div class="timer-card glass-card">
-          <div class="small-label">Sleep Timer (Auto-Mute &amp; Pause)</div>
-          <div id="sleep-display" class="timer-display">Off</div>
-          <div class="sleep-chips">
+          <div class="small-label">Sleep Timer (Fade-Out, Mute &amp; Pause)</div>
+          <div id="sleep-display" class="timer-display" aria-live="off">Off</div>
+          <div class="sleep-chips" role="group" aria-label="Sleep Timer Presets">
             <button class="chip-btn" data-sleep="2" type="button">2m</button>
             <button class="chip-btn" data-sleep="3" type="button">3m</button>
             <button class="chip-btn" data-sleep="3.5" type="button">3.5m</button>
@@ -318,12 +339,12 @@
             <input id="sleep-custom-min" type="number" min="0.5" max="180" step="0.5" placeholder="Custom min (e.g. 3.5)" aria-label="Custom sleep timer minutes">
             <button id="btn-sleep-custom" class="btn-secondary btn-sm" type="button">Set</button>
           </div>
-          <div id="sleep-status" class="muted-text small-text">Sleep timer: Off</div>
+          <div id="sleep-status" class="muted-text small-text" aria-live="polite">Sleep timer: Off</div>
         </div>
       </div>
 
       <!-- Tab 4: Queue & Stats -->
-      <div id="tab-queue" class="studio-tab-pane">
+      <div id="tab-queue" class="studio-tab-pane" role="tabpanel" aria-labelledby="tab-btn-queue">
         <div class="queue-header">
           <span class="small-label">Up Next Queue</span>
           <button id="btn-clear-queue" class="chip-btn" type="button">Clear</button>
@@ -331,18 +352,21 @@
         <div id="queue-list" class="queue-list"></div>
 
         <div class="stats-card glass-card">
-          <div class="small-label">Listening Stats</div>
+          <div class="eq-header">
+            <span class="small-label">Listening Stats</span>
+            <button id="btn-reset-stats" class="chip-btn" type="button">Reset</button>
+          </div>
           <div id="stats-summary" class="stats-summary"></div>
           <div class="stats-actions">
             <button id="btn-export-stats" class="btn-secondary btn-sm" type="button">Export JSON</button>
             <button id="btn-import-stats" class="btn-secondary btn-sm" type="button">Import JSON</button>
-            <input id="stats-file-input" type="file" accept=".json" class="hidden">
+            <input id="stats-file-input" type="file" accept=".json" class="hidden" aria-label="Import stats backup JSON">
           </div>
         </div>
 
         <div class="self-check-card glass-card">
           <button id="btn-self-check" class="btn-secondary btn-sm" type="button">🩺 Playback Self-Check</button>
-          <div id="self-check-output" class="muted-text small-text"></div>
+          <div id="self-check-output" class="muted-text small-text" aria-live="polite"></div>
         </div>
       </div>
     </aside>
@@ -351,33 +375,34 @@
   <!-- Desktop Player Bar -->
   <footer id="player-bar" class="player-bar glass-panel" aria-label="Audio Player">
     <div class="player-track">
-      <div id="player-art" class="player-art">🎵</div>
+      <div id="player-art" class="player-art" aria-hidden="true">🎵</div>
       <div class="player-meta">
         <div id="player-title" class="player-title">Select a song</div>
         <div id="player-artist" class="player-artist">AK AKASH's Song Centre</div>
+        <div id="up-next-hint" class="up-next-hint"></div>
       </div>
-      <button id="btn-like-current" class="icon-btn" type="button" aria-label="Like current song">🤍</button>
+      <button id="btn-like-current" class="icon-btn" type="button" aria-label="Like current song" aria-pressed="false">🤍</button>
     </div>
 
     <div class="player-center">
       <div class="player-controls">
-        <button id="btn-shuffle" class="icon-btn" type="button" title="Shuffle (S)" aria-label="Shuffle">🔀</button>
+        <button id="btn-shuffle" class="icon-btn" type="button" title="Shuffle (S)" aria-label="Shuffle" aria-pressed="false">🔀</button>
         <button id="btn-prev" class="icon-btn" type="button" title="Previous (P)" aria-label="Previous">⏮</button>
         <button id="btn-play-pause" class="play-btn" type="button" title="Play/Pause (Space)" aria-label="Play or Pause">▶</button>
         <button id="btn-next" class="icon-btn" type="button" title="Next (N)" aria-label="Next">⏭</button>
-        <button id="btn-repeat" class="icon-btn" type="button" title="Repeat (R)" aria-label="Repeat">🔁</button>
+        <button id="btn-repeat" class="icon-btn" type="button" title="Repeat (R)" aria-label="Repeat mode: off">🔁</button>
       </div>
       <div class="seek-row">
         <span id="time-current" class="time-label">0:00</span>
-        <input id="seek-slider" type="range" min="0" max="100" value="0" step="0.1" aria-label="Seek">
+        <input id="seek-slider" type="range" min="0" max="100" value="0" step="0.1" aria-label="Seek track position">
         <span id="time-duration" class="time-label">0:00</span>
       </div>
     </div>
 
     <div class="player-right">
-      <button id="btn-zen-mode" class="icon-btn" type="button" title="Zen Mode (Z)" aria-label="Open Full-Screen Now Playing">⛶</button>
-      <span class="vol-icon" aria-hidden="true">🔊</span>
+      <button id="btn-mute" class="icon-btn" type="button" title="Mute / Unmute (M)" aria-label="Mute" aria-pressed="false">🔊</button>
       <input id="volume-slider" type="range" min="0" max="1" step="0.02" value="0.9" aria-label="Volume">
+      <button id="btn-zen-mode" class="icon-btn" type="button" title="Zen Mode (Z)" aria-label="Open Full-Screen Now Playing">⛶</button>
     </div>
   </footer>
 
@@ -387,29 +412,29 @@
       <div id="mini-progress-fill" class="mini-progress-fill"></div>
     </div>
     <div class="mini-player-inner">
-      <div id="mini-art" class="mini-art">🎵</div>
+      <div id="mini-art" class="mini-art" aria-hidden="true">🎵</div>
       <div class="mini-meta">
         <div id="mini-title" class="mini-title">Tap a song to play</div>
         <div id="mini-artist" class="mini-artist">AK AKASH</div>
       </div>
-      <button id="btn-mini-like" class="icon-btn" type="button" aria-label="Like song">🤍</button>
+      <button id="btn-mini-like" class="icon-btn" type="button" aria-label="Like song" aria-pressed="false">🤍</button>
       <button id="btn-mini-play" class="mini-play-btn" type="button" aria-label="Play or Pause">▶</button>
     </div>
   </div>
 
   <!-- Mobile Bottom Navigation -->
   <nav id="mobile-nav" class="mobile-nav glass-panel" aria-label="Mobile Navigation">
-    <button class="mobile-nav-btn active" data-mob-view="home" type="button">
-      <span>🏠</span><span>Home</span>
+    <button class="mobile-nav-btn active" data-mob-view="home" type="button" aria-current="page">
+      <span aria-hidden="true">🏠</span><span>Home</span>
     </button>
     <button class="mobile-nav-btn" data-mob-view="search" type="button">
-      <span>🔍</span><span>Search</span>
+      <span aria-hidden="true">🔍</span><span>Search</span>
     </button>
     <button class="mobile-nav-btn" data-mob-view="liked" type="button">
-      <span>💙</span><span>Liked</span>
+      <span aria-hidden="true">💙</span><span>Liked</span>
     </button>
     <button class="mobile-nav-btn" data-mob-view="studio" type="button">
-      <span>🎛️</span><span>Studio</span>
+      <span aria-hidden="true">🎛️</span><span>Studio</span>
     </button>
   </nav>
 
@@ -419,111 +444,35 @@
       <div class="zen-top">
         <button id="btn-close-zen" class="icon-btn" type="button" aria-label="Close Now Playing">⌄</button>
         <span class="zen-header-label">Now Playing · AK AKASH</span>
-        <button id="btn-zen-like" class="icon-btn" type="button" aria-label="Like song">🤍</button>
+        <button id="btn-zen-like" class="icon-btn" type="button" aria-label="Like song" aria-pressed="false">🤍</button>
       </div>
       <div class="zen-body">
-        <div id="zen-art" class="zen-art">🎵</div>
+        <div id="zen-art" class="zen-art" aria-hidden="true">🎵</div>
         <div class="zen-info">
           <h2 id="zen-title" class="zen-title">Select a song</h2>
           <p id="zen-artist" class="zen-artist">AK AKASH's Song Centre</p>
         </div>
         <div class="zen-seek">
-          <input id="zen-seek-slider" type="range" min="0" max="100" value="0" step="0.1" aria-label="Seek">
+          <input id="zen-seek-slider" type="range" min="0" max="100" value="0" step="0.1" aria-label="Seek track position">
           <div class="zen-times">
             <span id="zen-time-current">0:00</span>
             <span id="zen-time-duration">0:00</span>
           </div>
         </div>
         <div class="zen-controls">
-          <button id="btn-zen-shuffle" class="icon-btn" type="button" aria-label="Shuffle">🔀</button>
+          <button id="btn-zen-shuffle" class="icon-btn" type="button" aria-label="Shuffle" aria-pressed="false">🔀</button>
           <button id="btn-zen-prev" class="icon-btn" type="button" aria-label="Previous">⏮</button>
           <button id="btn-zen-play" class="play-btn zen-play-btn" type="button" aria-label="Play or Pause">▶</button>
           <button id="btn-zen-next" class="icon-btn" type="button" aria-label="Next">⏭</button>
-          <button id="btn-zen-repeat" class="icon-btn" type="button" aria-label="Repeat">🔁</button>
+          <button id="btn-zen-repeat" class="icon-btn" type="button" aria-label="Repeat mode: off">🔁</button>
         </div>
         <div class="zen-lyrics-box">
           <div class="zen-lyrics-head">
             <span>Synced Lyrics</span>
-            <button id="btn-zen-tanglish" class="chip-btn active" type="button">Tanglish: ON</button>
+            <button id="btn-zen-tanglish" class="chip-btn active" type="button" aria-pressed="true">Tanglish: ON</button>
           </div>
           <div id="zen-lyrics-list" class="zen-lyrics-list"></div>
         </div>
-      </div>
-    </div>
-  </dialog>
-
-  <!-- Dedicated Full-Screen Own Voice Recording Studio -->
-  <dialog id="vocal-studio-dialog" class="vocal-studio-dialog" closedby="any" aria-labelledby="vocal-studio-title">
-    <div class="vocal-studio-shell">
-      <header class="vocal-studio-header">
-        <div class="vocal-studio-brand">
-          <span class="vocal-badge">🎙️ OWN VOICE STUDIO</span>
-          <h2 id="vocal-studio-title">Record Your Own Song</h2>
-        </div>
-        <button id="btn-close-vocal-studio" class="icon-btn" type="button" aria-label="Close Own Voice Studio">✕</button>
-      </header>
-
-      <div class="vocal-studio-grid">
-        <!-- Left: Controls & Recorder -->
-        <section class="vocal-controls-col glass-card">
-          <div class="vocal-field">
-            <label for="vocal-song-select" class="small-label">Choose Song</label>
-            <select id="vocal-song-select"></select>
-          </div>
-
-          <div class="vocal-toggles-row">
-            <button id="btn-karaoke-mode" class="chip-btn active" type="button">🎵 Karaoke Vocal Reduce: ON</button>
-            <button id="btn-vocal-countdown" class="chip-btn active" type="button">⏱️ 3-2-1 Countdown: ON</button>
-          </div>
-
-          <div class="vocal-field">
-            <label class="small-label">Background Music Volume <input id="vocal-bg-vol" type="range" min="0" max="1" step="0.05" value="0.7"></label>
-          </div>
-
-          <div class="vocal-meter-box">
-            <div class="vocal-meter-head">
-              <span class="small-label">Microphone Level</span>
-              <span id="vocal-timer" class="vocal-timer">00:00</span>
-            </div>
-            <canvas id="mic-meter" width="380" height="44"></canvas>
-            <div id="vocal-countdown-badge" class="vocal-countdown-badge hidden">3</div>
-          </div>
-
-          <div class="vocal-actions">
-            <button id="btn-record-voice" class="btn-primary" type="button">🎤 Start Recording</button>
-            <button id="btn-pause-voice" class="btn-secondary hidden" type="button">⏸ Pause</button>
-            <button id="btn-stop-voice" class="btn-secondary hidden" type="button">⏹ Stop &amp; Finish</button>
-          </div>
-
-          <div id="vocal-status" class="muted-text small-text">🎧 Tip: Use earphones so only your voice is captured by the mic.</div>
-
-          <div id="vocal-result-card" class="vocal-result-card hidden">
-            <div class="small-label">Mix &amp; Download (Local Device Only)</div>
-            <div class="mix-sliders">
-              <label class="small-text">Your Voice <input id="mix-mic-vol" type="range" min="0.2" max="2" step="0.1" value="1.2"></label>
-              <label class="small-text">BG Music <input id="mix-music-vol" type="range" min="0.1" max="1.5" step="0.1" value="0.7"></label>
-            </div>
-            <div class="vocal-toggles-row">
-              <button id="btn-mix-reverb" class="chip-btn active" type="button">✨ Studio Reverb: ON</button>
-            </div>
-            <button id="btn-generate-mix" class="btn-primary" type="button">✨ Generate Own Voice Song</button>
-            <audio id="vocal-preview-audio" controls class="hidden"></audio>
-            <a id="btn-download-vocal" class="btn-secondary hidden" download="own-voice-song.wav">⬇️ Download Song to Device</a>
-            <div class="muted-text small-text">Saved only on your device — never uploaded to our website.</div>
-          </div>
-        </section>
-
-        <!-- Right: Large Live Synced Lyrics Stage -->
-        <section class="vocal-lyrics-col glass-card">
-          <div class="vocal-lyrics-head">
-            <span class="small-label">Live Synced Lyrics Stage</span>
-            <div class="vocal-lyrics-btns">
-              <button id="btn-vocal-sync-lyrics" class="chip-btn" type="button">↻ Sync</button>
-              <button id="btn-vocal-tanglish" class="chip-btn active" type="button">Tanglish: ON</button>
-            </div>
-          </div>
-          <div id="vocal-lyrics-list" class="vocal-lyrics-stage"></div>
-        </section>
       </div>
     </div>
   </dialog>
@@ -538,6 +487,8 @@
       <li><span>Play / Pause</span><kbd>Space</kbd></li>
       <li><span>Next Track</span><kbd>N</kbd></li>
       <li><span>Previous Track</span><kbd>P</kbd></li>
+      <li><span>Seek Back / Forward 5s</span><span><kbd>←</kbd> <kbd>→</kbd></span></li>
+      <li><span>Toggle Mute</span><kbd>M</kbd></li>
       <li><span>Toggle Shuffle</span><kbd>S</kbd></li>
       <li><span>Toggle Repeat</span><kbd>R</kbd></li>
       <li><span>Like Current</span><kbd>L</kbd></li>
@@ -546,13 +497,14 @@
     </ul>
   </dialog>
 
-  <!-- Create / Add to Playlist Dialog -->
+  <!-- Create Playlist Dialog -->
   <dialog id="playlist-dialog" class="modal-dialog glass-card" closedby="any" aria-labelledby="playlist-modal-title">
     <div class="modal-header">
       <h3 id="playlist-modal-title">Create Playlist</h3>
       <button id="btn-close-playlist-modal" class="icon-btn" type="button" aria-label="Close">✕</button>
     </div>
     <form id="playlist-form" class="playlist-form">
+      <label for="playlist-name-input" class="sr-only">Playlist name</label>
       <input id="playlist-name-input" type="text" placeholder="Playlist name (e.g. Night Drive)" required maxlength="40">
       <button class="btn-primary" type="submit">Create</button>
     </form>
@@ -565,6 +517,7 @@
   <audio id="audio-engine" preload="auto"></audio>
 
   <script src="js/songs.js"></script>
+  <script src="js/sfx.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
