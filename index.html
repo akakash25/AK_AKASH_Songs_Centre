@@ -71,6 +71,10 @@
         <button id="nav-recent" class="nav-item" data-view="recent" type="button">
           <span class="nav-icon" aria-hidden="true">🕒</span><span>Recently Played</span>
         </button>
+        <button id="nav-offline" class="nav-item" data-view="offline" type="button">
+          <span class="nav-icon" aria-hidden="true">📥</span><span>Offline Vault</span>
+          <span id="offline-count-badge" class="nav-badge" aria-live="polite">0</span>
+        </button>
       </nav>
 
       <div class="sidebar-section">
@@ -86,6 +90,7 @@
       </div>
 
       <div class="sidebar-actions">
+        <button id="btn-offline-mode" class="btn-ghost" type="button" aria-pressed="false">✈️ Enter Offline Mode</button>
         <button id="btn-sfx-toggle" class="btn-ghost" type="button" aria-pressed="true">🔊 Button Sounds: ON</button>
         <button id="btn-replay-intro" class="btn-ghost" type="button">✨ Replay Intro</button>
         <button id="btn-install-pwa" class="btn-ghost hidden" type="button">📲 Install App</button>
@@ -115,10 +120,35 @@
           <button id="btn-clear-search" class="icon-btn hidden" type="button" aria-label="Clear search">✕</button>
         </div>
         <div class="top-bar-actions">
+          <button id="btn-top-offline" class="btn-pill offline-pill" type="button" title="Toggle Offline Mode (O)" aria-pressed="false">✈️ Offline</button>
           <button id="btn-toggle-studio" class="btn-pill" type="button" title="Toggle Studio Panel" aria-expanded="true" aria-controls="studio-panel">🎛️ Studio</button>
           <button id="btn-shortcuts" class="icon-btn" type="button" title="Keyboard Shortcuts (?)" aria-label="Keyboard Shortcuts">?</button>
         </div>
       </header>
+
+      <!-- Offline Mode / Vault Banner -->
+      <section id="offline-banner" class="offline-banner glass-card hidden" aria-label="Offline Mode and Downloads">
+        <div class="offline-banner-top">
+          <div>
+            <div id="offline-mode-badge" class="offline-badge">✈️ OFFLINE MODE</div>
+            <h3 id="offline-banner-title" class="offline-banner-title">Offline Song Vault</h3>
+            <p id="offline-storage-info" class="muted-text small-text" aria-live="polite">0 tracks saved · 0 MB in app storage</p>
+          </div>
+          <button id="btn-exit-offline" class="btn-primary btn-sm" type="button">🌐 Exit Offline Mode</button>
+        </div>
+        <div class="offline-actions">
+          <button id="btn-dl-batch" class="btn-secondary btn-sm" type="button">⬇ Save Next 5</button>
+          <button id="btn-dl-all" class="btn-secondary btn-sm" type="button">⬇ Save All</button>
+          <button id="btn-dl-cancel" class="btn-danger-ghost btn-sm hidden" type="button">✕ Cancel</button>
+          <button id="btn-dl-clear" class="btn-danger-ghost btn-sm" type="button">🗑 Clear Saved</button>
+        </div>
+        <div id="offline-dl-progress" class="offline-dl-progress hidden" aria-live="polite">
+          <div class="offline-progress-track">
+            <div id="offline-progress-fill" class="offline-progress-fill"></div>
+          </div>
+          <span id="offline-dl-text" class="small-text muted-text">Downloading...</span>
+        </div>
+      </section>
 
       <!-- Hero Banner -->
       <section class="hero-banner glass-card" aria-label="Welcome Banner">
@@ -518,6 +548,7 @@
       <li><span>Previous Track</span><kbd>P</kbd></li>
       <li><span>Seek Back / Forward 5s</span><span><kbd>←</kbd> <kbd>→</kbd></span></li>
       <li><span>Toggle Mute</span><kbd>M</kbd></li>
+      <li><span>Toggle Offline Mode</span><kbd>O</kbd></li>
       <li><span>Toggle Shuffle</span><kbd>S</kbd></li>
       <li><span>Toggle Repeat</span><kbd>R</kbd></li>
       <li><span>Like Current</span><kbd>L</kbd></li>
@@ -546,6 +577,7 @@
   <audio id="audio-engine" preload="auto"></audio>
 
   <script src="js/songs.js"></script>
+  <script src="js/offline.js"></script>
   <script src="js/sfx.js"></script>
   <script src="js/app.js"></script>
 </body>

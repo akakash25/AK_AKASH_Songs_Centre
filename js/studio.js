@@ -691,7 +691,13 @@
     $('btn-stop-rec').classList.remove('hidden');
 
     const enableLiveKaraoke = state.recordMode === 'karaoke' && !state.customBgmUrl;
-    const playSrc = state.customBgmUrl || song.src;
+    let playSrc = state.customBgmUrl || song.src;
+    if (!state.customBgmUrl && window.AK_OFFLINE) {
+      try {
+        const localUrl = await window.AK_OFFLINE.getPlayableUrl(song.id);
+        if (localUrl) playSrc = localUrl;
+      } catch {}
+    }
     bgAudio.src = playSrc;
     bgAudio.preload = 'auto';
     bgAudio.playbackRate = Number($('sl-tempo').value || 1);
