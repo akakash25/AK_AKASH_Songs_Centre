@@ -105,26 +105,26 @@ button:not(.lyric-line), a.back-btn, a.btn-download { position: relative; overfl
   border-radius: 50%;
   transform: translate(-50%, -50%) scale(0);
   pointer-events: none;
-  animation: fxFlare 0.44s ease-out forwards;
-  background: radial-gradient(circle, rgba(255, 247, 237, 0.8) 0%, rgba(251, 146, 60, 0.6) 42%, rgba(239, 68, 68, 0.25) 70%, transparent 100%);
+  animation: fxFlare 0.42s ease-out forwards;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.55) 0%, var(--accent-glow) 46%, transparent 76%);
 }
 
 .fx-flare-blazing {
-  background: radial-gradient(circle, #ffffff 0%, #fde047 28%, rgba(249, 115, 22, 0.72) 55%, rgba(220, 38, 38, 0.35) 78%, transparent 100%);
+  background: radial-gradient(circle, #ffffff 0%, var(--accent) 32%, var(--accent-glow) 62%, transparent 82%);
 }
 
 .fx-flare-soft {
-  background: radial-gradient(circle, rgba(254, 215, 170, 0.4) 0%, rgba(249, 115, 22, 0.14) 65%, transparent 100%);
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.25) 0%, var(--accent-soft) 60%, transparent 100%);
 }
 
 @keyframes fxFlare {
-  to { transform: translate(-50%, -50%) scale(2.4); opacity: 0; }
+  to { transform: translate(-50%, -50%) scale(2.3); opacity: 0; }
 }
 
-.fx-strike { animation: fxStrike 0.22s cubic-bezier(0.22, 1, 0.36, 1); }
+.fx-strike { animation: fxStrike 0.2s cubic-bezier(0.22, 1, 0.36, 1); }
 @keyframes fxStrike {
   0% { transform: scale(1); }
-  40% { transform: scale(0.94); filter: brightness(1.18); }
+  45% { transform: scale(0.95); filter: brightness(1.12); }
   100% { transform: scale(1); filter: brightness(1); }
 }
 
@@ -133,9 +133,9 @@ button:not(.lyric-line), a.back-btn, a.btn-download { position: relative; overfl
   z-index: 4500;
   border-radius: 50%;
   pointer-events: none;
-  box-shadow: 0 0 8px #f97316, 0 0 14px #ef4444;
+  box-shadow: 0 0 10px var(--accent), 0 0 18px var(--accent-glow);
   transform: translate(-50%, -50%);
-  animation: fxEmber 0.52s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: fxEmber 0.48s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 @keyframes fxEmber {

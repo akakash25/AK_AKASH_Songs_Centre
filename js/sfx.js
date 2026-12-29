@@ -3,7 +3,6 @@
 
   const SFX_KEY = 'ak_akash_sfx_enabled';
   let sfxCtx = null;
-  let noiseBuf = null;
   let enabled = true;
   let mutedForRecording = false;
 
@@ -23,70 +22,58 @@
     if (!Ctx) return null;
     if (!sfxCtx) sfxCtx = new Ctx();
     if (sfxCtx.state === 'suspended') sfxCtx.resume().catch(() => {});
-    if (!noiseBuf) {
-      const len = Math.floor(sfxCtx.sampleRate * 0.45);
-      noiseBuf = sfxCtx.createBuffer(1, len, sfxCtx.sampleRate);
-      const data = noiseBuf.getChannelData(0);
-      for (let i = 0; i < len; i++) {
-        data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 0.35);
-      }
-    }
     return sfxCtx;
   }
 
-  // Fiery filtered whoosh burst
-  function fireWhoosh(ctx, startFreq, endFreq, duration, peak = 0.08, delay = 0) {
-    const t0 = ctx.currentTime + delay;
-    const src = ctx.createBufferSource();
-    src.buffer = noiseBuf;
-
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'bandpass';
-    filter.Q.value = 1.4;
-    filter.frequency.setValueAtTime(startFreq, t0);
-    filter.frequency.exponentialRampToValueAtTime(Math.max(80, endFreq), t0 + duration);
-
+  // Sleek PS5 / iOS / Studio-grade FM pluck & glass haptic synthesis
+  function glassPluck(ctx, freq, startOffset = 0, duration = 0.14, peak = 0.06, endFreq = null) {
+    const t0 = ctx.currentTime + startOffset;
+    const osc = ctx.createOscillator();
+    const mod = ctx.createOscillator();
+    const modGain = ctx.createGain();
     const gain = ctx.createGain();
+
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, t0);
+    if (endFreq !== null) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(60, endFreq), t0 + duration);
+    }
+
+    mod.type = 'sine';
+    mod.frequency.setValueAtTime(freq * 2.0, t0);
+    modGain.gain.setValueAtTime(freq * 0.45, t0);
+    modGain.gain.exponentialRampToValueAtTime(0.01, t0 + duration * 0.45);
+
     gain.gain.setValueAtTime(0.0001, t0);
-    gain.gain.exponentialRampToValueAtTime(peak, t0 + duration * 0.22);
+    gain.gain.exponentialRampToValueAtTime(peak, t0 + 0.006);
     gain.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
 
-    src.connect(filter);
-    filter.connect(gain);
+    mod.connect(modGain);
+    modGain.connect(osc.frequency);
+    osc.connect(gain);
     gain.connect(ctx.destination);
-    src.start(t0);
-    src.stop(t0 + duration + 0.02);
+
+    osc.start(t0);
+    mod.start(t0);
+    osc.stop(t0 + duration + 0.02);
+    mod.stop(t0 + duration + 0.02);
   }
 
-  // Punchy ember sub/snap impact
-  function emberHit(ctx, startFreq, endFreq, duration, type = 'sawtooth', peak = 0.06, delay = 0) {
+  // Soft velvet haptic thump (ultra-cool UI click feel)
+  function velvetTick(ctx, startFreq = 260, endFreq = 95, duration = 0.045, peak = 0.075, delay = 0) {
     const t0 = ctx.currentTime + delay;
     const osc = ctx.createOscillator();
-    const filter = ctx.createBiquadFilter();
     const gain = ctx.createGain();
-
-    osc.type = type;
+    osc.type = 'sine';
     osc.frequency.setValueAtTime(startFreq, t0);
-    osc.frequency.exponentialRampToValueAtTime(Math.max(38, endFreq), t0 + duration);
-
-    filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(Math.min(4800, startFreq * 4), t0);
-    filter.frequency.exponentialRampToValueAtTime(320, t0 + duration);
-
+    osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), t0 + duration);
     gain.gain.setValueAtTime(0.0001, t0);
-    gain.gain.exponentialRampToValueAtTime(peak, t0 + 0.008);
+    gain.gain.exponentialRampToValueAtTime(peak, t0 + 0.004);
     gain.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
-
-    osc.connect(filter);
-    filter.connect(gain);
+    osc.connect(gain);
     gain.connect(ctx.destination);
     osc.start(t0);
-    osc.stop(t0 + duration + 0.02);
-  }
-
-  // Crisp crackle pop
-  function sparkCrackle(ctx, delay = 0, freq = 2600, peak = 0.038) {
-    fireWhoosh(ctx, freq, freq * 0.45, 0.045, peak, delay);
+    osc.stop(t0 + duration + 0.01);
   }
 
   function playSound(kind = 'tap') {
@@ -96,113 +83,105 @@
     try {
       switch (kind) {
         case 'play':
-          // Ignition flame whoosh + warm punch
-          emberHit(ctx, 180, 62, 0.14, 'triangle', 0.09);
-          fireWhoosh(ctx, 420, 2400, 0.18, 0.085);
-          sparkCrackle(ctx, 0.04, 3400, 0.04);
+          // Sleek velvet bass pulse + warm glass chord
+          velvetTick(ctx, 180, 68, 0.07, 0.08);
+          glassPluck(ctx, 329.63, 0.0, 0.22, 0.045);
+          glassPluck(ctx, 493.88, 0.04, 0.24, 0.042);
+          glassPluck(ctx, 659.25, 0.08, 0.26, 0.036);
           break;
         case 'pause':
-          // Soft ember exhale
-          fireWhoosh(ctx, 1800, 320, 0.15, 0.065);
-          emberHit(ctx, 140, 58, 0.1, 'sine', 0.05);
+          velvetTick(ctx, 210, 82, 0.055, 0.065);
+          glassPluck(ctx, 440, 0.0, 0.14, 0.038, 329.63);
           break;
         case 'next':
-          // Whip-flame slash upward
-          fireWhoosh(ctx, 700, 3600, 0.11, 0.07);
-          emberHit(ctx, 260, 520, 0.08, 'triangle', 0.045);
+          glassPluck(ctx, 392, 0, 0.08, 0.042, 659.25);
+          velvetTick(ctx, 340, 180, 0.035, 0.045, 0.02);
           break;
         case 'prev':
-          // Whip-flame slash downward
-          fireWhoosh(ctx, 3200, 560, 0.11, 0.07);
-          emberHit(ctx, 460, 210, 0.08, 'triangle', 0.045);
+          glassPluck(ctx, 587.33, 0, 0.08, 0.042, 329.63);
+          velvetTick(ctx, 280, 130, 0.035, 0.045, 0.02);
           break;
         case 'like':
-          // Bright golden flare shimmer
-          emberHit(ctx, 520, 1040, 0.14, 'triangle', 0.055);
-          fireWhoosh(ctx, 1600, 4600, 0.18, 0.06, 0.02);
-          sparkCrackle(ctx, 0.06, 4200, 0.035);
+          // Crystalline droplet chord
+          glassPluck(ctx, 739.99, 0, 0.16, 0.048);
+          glassPluck(ctx, 987.77, 0.045, 0.2, 0.044);
+          glassPluck(ctx, 1479.98, 0.09, 0.26, 0.034);
           break;
         case 'unlike':
-          fireWhoosh(ctx, 1200, 280, 0.1, 0.045);
+          glassPluck(ctx, 440, 0, 0.09, 0.035, 293.66);
           break;
         case 'theme':
-          // Fiery chromatic sweep
-          fireWhoosh(ctx, 320, 2800, 0.24, 0.075);
-          emberHit(ctx, 220, 440, 0.18, 'sawtooth', 0.04, 0.02);
-          sparkCrackle(ctx, 0.09, 3600, 0.035);
+          // Smooth ambient synth shimmer
+          glassPluck(ctx, 293.66, 0, 0.28, 0.04);
+          glassPluck(ctx, 440, 0.04, 0.3, 0.04);
+          glassPluck(ctx, 587.33, 0.08, 0.34, 0.035);
           break;
         case 'studio':
-          // Jet-flare launch ignition
-          emberHit(ctx, 110, 55, 0.22, 'triangle', 0.1);
-          fireWhoosh(ctx, 260, 3800, 0.28, 0.095, 0.01);
-          sparkCrackle(ctx, 0.12, 4200, 0.045);
-          sparkCrackle(ctx, 0.19, 3000, 0.035);
+          // PS5-style sleek launch chord
+          velvetTick(ctx, 150, 58, 0.1, 0.09);
+          glassPluck(ctx, 261.63, 0.01, 0.34, 0.045);
+          glassPluck(ctx, 392.0, 0.055, 0.36, 0.045);
+          glassPluck(ctx, 523.25, 0.1, 0.4, 0.042);
+          glassPluck(ctx, 783.99, 0.145, 0.42, 0.035);
           break;
         case 'record':
-          // Sharp blaze countdown lock
-          emberHit(ctx, 240, 90, 0.1, 'triangle', 0.08);
-          fireWhoosh(ctx, 900, 3200, 0.13, 0.075, 0.01);
-          emberHit(ctx, 880, 1174, 0.1, 'sine', 0.045, 0.07);
+          velvetTick(ctx, 240, 110, 0.06, 0.075);
+          glassPluck(ctx, 587.33, 0.02, 0.12, 0.05);
+          glassPluck(ctx, 880, 0.1, 0.18, 0.05);
           break;
         case 'stop':
-          // Heavy ember extinguish
-          emberHit(ctx, 160, 50, 0.16, 'triangle', 0.075);
-          fireWhoosh(ctx, 2200, 220, 0.2, 0.07);
+          velvetTick(ctx, 190, 68, 0.08, 0.07);
+          glassPluck(ctx, 493.88, 0.01, 0.16, 0.04, 293.66);
           break;
         case 'shuffle':
-          // Rapid twin-spark flick
-          sparkCrackle(ctx, 0, 2400, 0.055);
-          sparkCrackle(ctx, 0.055, 3400, 0.055);
-          fireWhoosh(ctx, 800, 2800, 0.12, 0.055, 0.07);
+          glassPluck(ctx, 523.25, 0, 0.07, 0.04);
+          glassPluck(ctx, 698.46, 0.04, 0.07, 0.04);
+          glassPluck(ctx, 987.77, 0.08, 0.11, 0.04);
           break;
         case 'add':
-          emberHit(ctx, 320, 640, 0.09, 'triangle', 0.05);
-          sparkCrackle(ctx, 0.02, 3100, 0.04);
+          velvetTick(ctx, 320, 160, 0.03, 0.05);
+          glassPluck(ctx, 659.25, 0.015, 0.12, 0.042);
           break;
         case 'timer':
-          emberHit(ctx, 420, 180, 0.06, 'triangle', 0.045);
-          sparkCrackle(ctx, 0.01, 2600, 0.035);
+          velvetTick(ctx, 520, 260, 0.03, 0.05);
+          glassPluck(ctx, 1046.5, 0.01, 0.09, 0.03);
           break;
         case 'toggle-on':
-          fireWhoosh(ctx, 700, 2800, 0.09, 0.058);
-          emberHit(ctx, 260, 480, 0.06, 'triangle', 0.04);
+          velvetTick(ctx, 280, 440, 0.04, 0.055);
+          glassPluck(ctx, 783.99, 0.015, 0.08, 0.032);
           break;
         case 'toggle-off':
-          fireWhoosh(ctx, 2200, 480, 0.09, 0.05);
+          velvetTick(ctx, 420, 210, 0.04, 0.05);
           break;
         case 'close':
-          fireWhoosh(ctx, 1400, 240, 0.11, 0.05);
+          velvetTick(ctx, 300, 110, 0.05, 0.05);
           break;
         case 'success':
-          // Phoenix burst finale
-          emberHit(ctx, 140, 58, 0.2, 'triangle', 0.095);
-          fireWhoosh(ctx, 340, 4200, 0.34, 0.09, 0.01);
-          emberHit(ctx, 523.25, 1046.5, 0.24, 'triangle', 0.04, 0.08);
-          sparkCrackle(ctx, 0.14, 4400, 0.04);
-          sparkCrackle(ctx, 0.22, 3200, 0.03);
+          velvetTick(ctx, 160, 64, 0.08, 0.08);
+          glassPluck(ctx, 392, 0.01, 0.24, 0.045);
+          glassPluck(ctx, 523.25, 0.06, 0.26, 0.045);
+          glassPluck(ctx, 659.25, 0.11, 0.32, 0.045);
+          glassPluck(ctx, 1046.5, 0.16, 0.38, 0.038);
           break;
         case 'gift':
-          // Grand blazing intro fanfare
-          emberHit(ctx, 110, 48, 0.28, 'triangle', 0.11);
-          fireWhoosh(ctx, 240, 4200, 0.42, 0.1, 0.02);
-          emberHit(ctx, 392, 784, 0.28, 'sawtooth', 0.032, 0.08);
-          sparkCrackle(ctx, 0.16, 4600, 0.042);
-          sparkCrackle(ctx, 0.24, 3400, 0.036);
+          velvetTick(ctx, 130, 52, 0.12, 0.095);
+          glassPluck(ctx, 261.63, 0.02, 0.36, 0.042);
+          glassPluck(ctx, 329.63, 0.06, 0.38, 0.042);
+          glassPluck(ctx, 392.0, 0.1, 0.4, 0.042);
+          glassPluck(ctx, 523.25, 0.14, 0.44, 0.04);
+          glassPluck(ctx, 659.25, 0.18, 0.48, 0.035);
           break;
         case 'nav':
-          sparkCrackle(ctx, 0, 2000, 0.042);
-          emberHit(ctx, 220, 110, 0.055, 'triangle', 0.036);
+          // Ultra-clean luxury dial tick
+          velvetTick(ctx, 340, 145, 0.032, 0.055);
           break;
         default:
-          // Crisp fiery ember tap
-          sparkCrackle(ctx, 0, 2400, 0.04);
-          emberHit(ctx, 200, 95, 0.05, 'triangle', 0.035);
+          velvetTick(ctx, 410, 175, 0.028, 0.05);
           break;
       }
     } catch {}
   }
 
-  // Fiery flare shockwave ring + shooting ember sparks (zero cheesy emojis)
   function spawnFlare(el, clientX, clientY, intensity = 'normal') {
     if (!el || reducedMotion()) return;
     const rect = el.getBoundingClientRect();
@@ -226,64 +205,65 @@
     setTimeout(() => {
       ripple.remove();
       el.classList.remove('fx-strike');
-    }, 460);
+    }, 440);
   }
 
-  function spawnEmbers(clientX, clientY, count = 8) {
+  function spawnSparks(clientX, clientY, count = 6) {
     if (reducedMotion()) return;
     const x = clientX || window.innerWidth / 2;
     const y = clientY || window.innerHeight / 2;
-    const colors = ['#fff7ed', '#fde047', '#fb923c', '#f97316', '#ef4444'];
+    const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#38bdf8';
+    const colors = ['#ffffff', accent, '#e0f2fe', accent];
     for (let i = 0; i < count; i++) {
       const spark = document.createElement('span');
       spark.className = 'fx-ember';
-      const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.45;
-      const dist = 24 + Math.random() * 44;
-      const sz = 3 + Math.random() * 4;
+      const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+      const dist = 20 + Math.random() * 34;
+      const sz = 3 + Math.random() * 3;
       spark.style.left = `${x}px`;
       spark.style.top = `${y}px`;
       spark.style.width = `${sz}px`;
       spark.style.height = `${sz}px`;
       spark.style.background = colors[i % colors.length];
       spark.style.setProperty('--dx', `${Math.cos(angle) * dist}px`);
-      spark.style.setProperty('--dy', `${Math.sin(angle) * dist - 14}px`);
+      spark.style.setProperty('--dy', `${Math.sin(angle) * dist - 10}px`);
       document.body.appendChild(spark);
-      setTimeout(() => spark.remove(), 540);
+      setTimeout(() => spark.remove(), 500);
     }
   }
 
   function classifyButton(btn) {
     const id = btn.id || '';
     const cls = btn.className || '';
-    if (id === 'btn-enter-studio' || id === 'btn-replay-intro') return { sound: 'gift', intensity: 'blazing', embers: 14 };
+    if (id === 'btn-enter-studio' || id === 'btn-replay-intro') return { sound: 'gift', intensity: 'blazing', sparks: 10 };
     if (id.includes('like') || cls.includes('btn-card-like')) {
       const alreadyLiked = btn.textContent && btn.textContent.includes('💙');
-      return alreadyLiked ? { sound: 'unlike', intensity: 'soft', embers: 0 } : { sound: 'like', intensity: 'blazing', embers: 10 };
+      return alreadyLiked ? { sound: 'unlike', intensity: 'soft', sparks: 0 } : { sound: 'like', intensity: 'blazing', sparks: 8 };
     }
     if (id === 'btn-play-pause' || id === 'btn-mini-play' || id === 'btn-zen-play' || id === 'btn-play-all') {
       const isPause = btn.textContent && btn.textContent.includes('⏸');
-      return isPause ? { sound: 'pause', intensity: 'soft', embers: 0 } : { sound: 'play', intensity: 'blazing', embers: 10 };
+      return isPause ? { sound: 'pause', intensity: 'soft', sparks: 0 } : { sound: 'play', intensity: 'blazing', sparks: 7 };
     }
-    if (id.includes('next')) return { sound: 'next', intensity: 'normal', embers: 5 };
-    if (id.includes('prev')) return { sound: 'prev', intensity: 'normal', embers: 5 };
-    if (id === 'btn-shuffle' || id === 'btn-zen-shuffle' || id === 'btn-surprise') return { sound: 'shuffle', intensity: 'blazing', embers: 9 };
-    if (id === 'btn-open-vocal-studio' || id === 'btn-launch-vocal-modal' || id === 'btn-hero-ace') return { sound: 'studio', intensity: 'blazing', embers: 12 };
-    if (id === 'btn-start-rec') return { sound: 'record', intensity: 'blazing', embers: 12 };
-    if (id === 'btn-stop-rec') return { sound: 'stop', intensity: 'soft', embers: 4 };
-    if (id === 'btn-pause-rec') return { sound: 'pause', intensity: 'soft', embers: 0 };
+    if (id.includes('next')) return { sound: 'next', intensity: 'normal', sparks: 4 };
+    if (id.includes('prev')) return { sound: 'prev', intensity: 'normal', sparks: 4 };
+    if (id === 'btn-shuffle' || id === 'btn-zen-shuffle' || id === 'btn-surprise') return { sound: 'shuffle', intensity: 'blazing', sparks: 6 };
+    if (id === 'btn-open-vocal-studio' || id === 'btn-launch-vocal-modal' || id === 'btn-hero-ace') return { sound: 'studio', intensity: 'blazing', sparks: 9 };
+    if (id === 'btn-start-rec') return { sound: 'record', intensity: 'blazing', sparks: 8 };
+    if (id === 'btn-stop-rec') return { sound: 'stop', intensity: 'soft', sparks: 0 };
+    if (id === 'btn-pause-rec') return { sound: 'pause', intensity: 'soft', sparks: 0 };
     if (id === 'btn-generate-song' || id === 'btn-save-lrc' || id === 'btn-download-song' || id === 'btn-download-voice' || id === 'btn-export-stats' || id === 'btn-save-scorecard') {
-      return { sound: 'success', intensity: 'blazing', embers: 12 };
+      return { sound: 'success', intensity: 'blazing', sparks: 9 };
     }
-    if (cls.includes('theme-dot') || btn.hasAttribute('data-stage-theme')) return { sound: 'theme', intensity: 'normal', embers: 8 };
-    if (cls.includes('btn-card-queue') || id === 'btn-add-current-to-pl' || id === 'btn-new-playlist') return { sound: 'add', intensity: 'normal', embers: 4 };
-    if (btn.hasAttribute('data-sleep') || id === 'btn-sleep-custom' || id === 'btn-pomo-start' || id === 'btn-pomo-reset' || id === 'btn-auto-latency') return { sound: 'timer', intensity: 'normal', embers: 4 };
-    if (id.includes('close') || id === 'btn-clear-search' || id === 'btn-clear-queue' || id === 'btn-loop-clear' || id === 'btn-reset-take') return { sound: 'close', intensity: 'soft', embers: 0 };
-    if (cls.includes('nav-item') || cls.includes('studio-tab') || cls.includes('mobile-nav-btn') || btn.hasAttribute('data-cat')) return { sound: 'nav', intensity: 'normal', embers: 3 };
+    if (cls.includes('theme-dot') || btn.hasAttribute('data-stage-theme')) return { sound: 'theme', intensity: 'normal', sparks: 6 };
+    if (cls.includes('btn-card-queue') || id === 'btn-add-current-to-pl' || id === 'btn-new-playlist') return { sound: 'add', intensity: 'normal', sparks: 3 };
+    if (btn.hasAttribute('data-sleep') || id === 'btn-sleep-custom' || id === 'btn-pomo-start' || id === 'btn-pomo-reset' || id === 'btn-auto-latency') return { sound: 'timer', intensity: 'normal', sparks: 3 };
+    if (id.includes('close') || id === 'btn-clear-search' || id === 'btn-clear-queue' || id === 'btn-loop-clear' || id === 'btn-reset-take') return { sound: 'close', intensity: 'soft', sparks: 0 };
+    if (cls.includes('nav-item') || cls.includes('studio-tab') || cls.includes('mobile-nav-btn') || btn.hasAttribute('data-cat')) return { sound: 'nav', intensity: 'normal', sparks: 0 };
     if (cls.includes('fx-btn') || cls.includes('ambient-toggle') || btn.hasAttribute('data-viz') || id.includes('tanglish') || id.includes('karaoke') || id.includes('monitor') || id.includes('countdown') || id.includes('beat') || id === 'btn-repeat' || id === 'btn-zen-repeat') {
-      return { sound: btn.classList.contains('active') ? 'toggle-off' : 'toggle-on', intensity: 'normal', embers: 4 };
+      return { sound: btn.classList.contains('active') ? 'toggle-off' : 'toggle-on', intensity: 'normal', sparks: 3 };
     }
-    if (cls.includes('track-main-btn')) return { sound: 'play', intensity: 'normal', embers: 6 };
-    return { sound: 'tap', intensity: 'normal', embers: 3 };
+    if (cls.includes('track-main-btn')) return { sound: 'play', intensity: 'normal', sparks: 4 };
+    return { sound: 'tap', intensity: 'normal', sparks: 0 };
   }
 
   function handleGlobalClick(e) {
@@ -295,7 +275,7 @@
     playSound(info.sound);
     if (!btn.classList.contains('lyric-line')) {
       spawnFlare(btn, e.clientX, e.clientY, info.intensity);
-      if (info.embers > 0) spawnEmbers(e.clientX, e.clientY, info.embers);
+      if (info.sparks > 0) spawnSparks(e.clientX, e.clientY, info.sparks);
     }
   }
 
@@ -316,6 +296,6 @@
     isEnabled: () => enabled,
     setEnabled,
     setMutedForRecording,
-    spawnEmbers
+    spawnEmbers: spawnSparks
   };
 })();

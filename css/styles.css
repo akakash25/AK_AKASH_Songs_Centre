@@ -197,27 +197,27 @@ button:not(.lyric-line), .btn-primary, .btn-secondary, .btn-ghost, .btn-pill, .i
   border-radius: 50%;
   transform: translate(-50%, -50%) scale(0);
   pointer-events: none;
-  animation: fxFlare 0.44s ease-out forwards;
-  background: radial-gradient(circle, rgba(255, 247, 237, 0.8) 0%, rgba(251, 146, 60, 0.6) 42%, rgba(239, 68, 68, 0.25) 70%, transparent 100%);
+  animation: fxFlare 0.42s ease-out forwards;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.55) 0%, var(--accent-glow) 46%, transparent 76%);
 }
 
 .fx-flare-blazing {
-  background: radial-gradient(circle, #ffffff 0%, #fde047 28%, rgba(249, 115, 22, 0.72) 55%, rgba(220, 38, 38, 0.35) 78%, transparent 100%);
+  background: radial-gradient(circle, #ffffff 0%, var(--accent) 32%, var(--accent-glow) 62%, transparent 82%);
 }
 
 .fx-flare-soft {
-  background: radial-gradient(circle, rgba(254, 215, 170, 0.4) 0%, rgba(249, 115, 22, 0.14) 65%, transparent 100%);
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.25) 0%, var(--accent-soft) 60%, transparent 100%);
 }
 
 @keyframes fxFlare {
-  to { transform: translate(-50%, -50%) scale(2.4); opacity: 0; }
+  to { transform: translate(-50%, -50%) scale(2.3); opacity: 0; }
 }
 
-.fx-strike { animation: fxStrike 0.22s cubic-bezier(0.22, 1, 0.36, 1); }
+.fx-strike { animation: fxStrike 0.2s cubic-bezier(0.22, 1, 0.36, 1); }
 
 @keyframes fxStrike {
   0% { transform: scale(1); }
-  40% { transform: scale(0.94); filter: brightness(1.18); }
+  45% { transform: scale(0.95); filter: brightness(1.12); }
   100% { transform: scale(1); filter: brightness(1); }
 }
 
@@ -226,9 +226,9 @@ button:not(.lyric-line), .btn-primary, .btn-secondary, .btn-ghost, .btn-pill, .i
   z-index: 4500;
   border-radius: 50%;
   pointer-events: none;
-  box-shadow: 0 0 8px #f97316, 0 0 14px #ef4444;
+  box-shadow: 0 0 10px var(--accent), 0 0 18px var(--accent-glow);
   transform: translate(-50%, -50%);
-  animation: fxEmber 0.52s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: fxEmber 0.48s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 @keyframes fxEmber {
@@ -240,9 +240,10 @@ button:not(.lyric-line), .btn-primary, .btn-secondary, .btn-ghost, .btn-pill, .i
 .mobile-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(2, 8, 23, 0.65);
+  background: rgba(2, 8, 23, 0.58);
   backdrop-filter: blur(4px);
-  z-index: 75;
+  -webkit-backdrop-filter: blur(4px);
+  z-index: 95;
 }
 
 /* Buffering ring shimmer */
@@ -459,7 +460,6 @@ button:not(.lyric-line), .btn-primary, .btn-secondary, .btn-ghost, .btn-pill, .i
    ========================================================= */
 .app-shell {
   position: relative;
-  z-index: 1;
   display: grid;
   grid-template-columns: 248px 1fr 354px;
   height: calc(100vh - 88px);
@@ -1097,7 +1097,7 @@ kbd {
     right: 12px;
     bottom: 92px;
     width: min(360px, calc(100vw - 24px));
-    z-index: 80;
+    z-index: 110;
     background: var(--surface-strong);
     transform: translateX(115%);
     transition: transform 0.28s ease;
@@ -1113,20 +1113,21 @@ kbd {
     padding: 8px 10px calc(136px + env(safe-area-inset-bottom));
   }
 
-  /* Full-feature slide-out sidebar drawer on mobile! */
+  /* Full-feature slide-out sidebar drawer on mobile (above backdrop z-index 95!) */
   .sidebar {
     display: flex;
     position: fixed;
     top: 0;
     left: 0;
     bottom: 0;
-    width: min(290px, 84vw);
+    width: min(296px, 84vw);
     border-radius: 0 20px 20px 0;
     background: var(--surface-strong);
-    z-index: 90;
+    z-index: 120;
     transform: translateX(-105%);
     transition: transform 0.28s ease;
     padding-bottom: calc(18px + env(safe-area-inset-bottom));
+    box-shadow: 16px 0 40px rgba(0, 0, 0, 0.55);
   }
 
   .sidebar.open { transform: translateX(0); }

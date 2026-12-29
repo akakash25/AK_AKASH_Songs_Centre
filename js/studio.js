@@ -1218,7 +1218,7 @@
     // Sync SFX toggle
     const syncSfx = () => {
       const on = window.AK_SFX ? window.AK_SFX.isEnabled() : true;
-      $('btn-studio-sfx').textContent = `🔥 SFX: ${on ? 'ON' : 'OFF'}`;
+      $('btn-studio-sfx').textContent = `🔊 SFX: ${on ? 'ON' : 'OFF'}`;
       $('btn-studio-sfx').classList.toggle('active', on);
       $('btn-studio-sfx').setAttribute('aria-pressed', on ? 'true' : 'false');
     };

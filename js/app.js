@@ -1362,7 +1362,7 @@
       const on = window.AK_SFX ? window.AK_SFX.isEnabled() : true;
       const btn = $('btn-sfx-toggle');
       if (btn) {
-        btn.textContent = `🔥 Button Sounds: ${on ? 'ON' : 'OFF'}`;
+        btn.textContent = `🔊 Button Sounds: ${on ? 'ON' : 'OFF'}`;
         btn.setAttribute('aria-pressed', on ? 'true' : 'false');
       }
     };
@@ -1376,6 +1376,7 @@
 
     // Mobile sidebar drawer helpers
     const setMobileSidebar = (open) => {
+      if (open) $('studio-panel').classList.remove('open');
       $('sidebar').classList.toggle('open', open);
       $('mobile-backdrop').classList.toggle('hidden', !open);
       $('btn-mobile-menu')?.setAttribute('aria-expanded', open ? 'true' : 'false');
